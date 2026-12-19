@@ -259,6 +259,24 @@
     return Boolean(run && ["completed", "cancelled", "failed"].includes(run.status));
   }
 
+  const BROWSER_LABELS = {
+    firefox: "Firefox (Playwright)",
+    chrome: "Google Chrome",
+    brave: "Brave",
+  };
+
+  function browserEngineName(engine) {
+    return BROWSER_LABELS[engine] || "Firefox";
+  }
+
+  function currentBrowserEngine() {
+    return state.settings?.browser?.engine || state.overview?.browserEngine || state.browser?.engine || "firefox";
+  }
+
+  function currentBrowserLabel() {
+    return browserEngineName(currentBrowserEngine());
+  }
+
   // ---------------------------------------------------------------------------
   // Data loaders
   // ---------------------------------------------------------------------------
@@ -348,8 +366,8 @@
   const PAGE_META = {
     dashboard: { title: "Tổng quan", sub: "Bảng điều khiển cá nhân cho tìm việc và ứng tuyển có xác nhận." },
     jobs: { title: "Việc làm", sub: "Tìm việc từ dữ liệu Wenji jobs và để AI xếp hạng mức độ phù hợp." },
-    queue: { title: "Hàng đợi ứng tuyển", sub: "Chọn việc, chạy tự động trên Firefox và theo dõi kết quả kèm bằng chứng." },
-    firefox: { title: "Firefox & đăng nhập", sub: "Mở Firefox hiển thị để đăng nhập thủ công; phiên được lưu trong profile bền." },
+    queue: { title: "Hàng đợi ứng tuyển", sub: "Chọn việc, chạy tự động trên trình duyệt và theo dõi kết quả kèm bằng chứng." },
+    firefox: { title: "Trình duyệt & đăng nhập", sub: "Mở trình duyệt hiển thị để đăng nhập thủ công; phiên được lưu trong profile bền." },
     settings: { title: "Cài đặt", sub: "Hồ sơ, LLM, CV, câu trả lời và giới hạn an toàn của tool." },
   };
 
@@ -373,7 +391,7 @@
               <button type="button" class="nav-item" data-action="navigate" data-view="dashboard">${icon("dashboard")} Tổng quan</button>
               <button type="button" class="nav-item" data-action="navigate" data-view="jobs">${icon("briefcase")} Việc làm &amp; gợi ý</button>
               <button type="button" class="nav-item" data-action="navigate" data-view="queue">${icon("queue")} Hàng đợi <span class="nav-count" id="nav-queue-count" style="display:none"></span><span class="nav-dot" id="nav-run-dot" style="display:none"></span></button>
-              <button type="button" class="nav-item" data-action="navigate" data-view="firefox">${icon("firefox")} Firefox &amp; đăng nhập</button>
+              <button type="button" class="nav-item" data-action="navigate" data-view="firefox">${icon("firefox")} Trình duyệt &amp; đăng nhập</button>
             </nav>
           </div>
           <div class="nav-group">
@@ -413,6 +431,7 @@
     const sub = document.getElementById("page-sub");
     if (title) title.textContent = meta.title;
     if (sub) sub.textContent = meta.sub;
+    if (sub && state.view === "firefox") sub.textContent = `Đang dùng: ${currentBrowserLabel()}`;
     document.querySelectorAll("#main-nav .nav-item, .sidebar .nav .nav-item").forEach((button) => {
       button.classList.toggle("active", button.dataset.view === state.view);
     });
@@ -445,7 +464,7 @@
     const siteCheck = (overview.doctor?.checks || []).find((check) => check.name === "site");
     const browserActive = Boolean(state.browser?.active);
     actions.innerHTML = `
-      ${browserActive ? `<button type="button" class="btn btn-sm btn-soft" data-action="navigate" data-view="firefox">${icon("firefox")} Firefox đang mở</button>` : ""}
+      ${browserActive ? `<button type="button" class="btn btn-sm btn-soft" data-action="navigate" data-view="firefox">${icon("firefox")} ${esc(currentBrowserLabel())} đang mở</button>` : ""}
       ${isRunActive(state.run) ? `<button type="button" class="btn btn-sm btn-soft" data-action="navigate" data-view="queue">${icon("play")} Đang chạy ứng tuyển</button>` : ""}
       <button type="button" class="btn btn-sm" data-action="navigate" data-view="settings" title="Kiểm tra key tồn tại (chưa xác thực với provider)">${
         llm?.configured
@@ -498,7 +517,7 @@
             <h2>${profile ? `Chào ${esc(name)}, bắt đầu tìm việc thôi.` : connected ? `Chào ${esc(name)}, hồ sơ của bạn chưa sẵn sàng.` : "Kết nối tài khoản website để bắt đầu"}</h2>
             <p>${
               profile
-                ? `Mục tiêu: <strong>${esc(profile.targetRole || "chưa đặt")}</strong> · ${esc(profile.targetLocation || "chưa đặt địa điểm")} · ${profile.skills ? `${profile.skills.confirmed}/${profile.skills.total} kỹ năng đã xác nhận` : ""}. Công cụ điền form trên Firefox hiển thị và luôn dừng lại để bạn xác nhận trước khi gửi.`
+                ? `Mục tiêu: <strong>${esc(profile.targetRole || "chưa đặt")}</strong> · ${esc(profile.targetLocation || "chưa đặt địa điểm")} · ${profile.skills ? `${profile.skills.confirmed}/${profile.skills.total} kỹ năng đã xác nhận` : ""}. Công cụ điền form trên trình duyệt hiển thị và luôn dừng lại để bạn xác nhận trước khi gửi.`
                 : esc(overview.profileError || "Vào Cài đặt để đăng nhập website và đồng bộ dữ liệu.")
             }</p>
             <div class="hero-actions">
@@ -511,7 +530,7 @@
           <div class="hero-side">
             <div class="mini-row"><span class="muted">LLM</span><strong>${overview.llm.configured ? esc(overview.llm.model) : "Chưa cấu hình"}</strong></div>
             <div class="mini-row"><span class="muted">Giới hạn gửi</span><strong>${esc(rateText)}</strong></div>
-            <div class="mini-row"><span class="muted">Firefox</span><strong>${state.browser?.active ? "Đang mở phiên thủ công" : "Sẵn sàng (Playwright)"}</strong></div>
+            <div class="mini-row"><span class="muted">${esc(currentBrowserLabel())}</span><strong>${state.browser?.active ? "Đang mở phiên thủ công" : "Sẵn sàng"}</strong></div>
             <div class="mini-row"><span class="muted">CV</span><strong>${esc(profile?.cvSummary || settingsCvSummary())}</strong></div>
           </div>
         </section>
@@ -588,7 +607,7 @@
               ${icon("sparkles")}<div><strong>Chạy AI gợi ý</strong><span>So khớp CV, kỹ năng và mô tả công việc.</span></div>
             </button>
             <button type="button" class="quick-card" data-action="navigate" data-view="firefox">
-              ${icon("login")}<div><strong>Đăng nhập nền tảng</strong><span>Mở Firefox thủ công, lưu phiên trong profile bền.</span></div>
+              ${icon("login")}<div><strong>Đăng nhập nền tảng</strong><span>Mở trình duyệt thủ công, lưu phiên trong profile bền.</span></div>
             </button>
             <button type="button" class="quick-card" data-action="navigate" data-view="settings">
               ${icon("file")}<div><strong>CV, LLM &amp; câu trả lời</strong><span>Cấu hình CV mặc định, API key mã hoá và đáp án ứng tuyển.</span></div>
@@ -892,7 +911,7 @@
         <div class="section-head">
           <div>
             <h2>Ứng tuyển tự động</h2>
-            <p>AI điền form trong cửa sổ Firefox hiển thị, đính CV và dừng lại chờ bạn xác nhận trước khi gửi.</p>
+            <p>AI điền form trong cửa sổ trình duyệt hiển thị, đính CV và dừng lại chờ bạn xác nhận trước khi gửi.</p>
           </div>
           <div id="run-status-badge">${runStatusBadge(run)}</div>
         </div>
@@ -1112,7 +1131,7 @@
       } else if (run.current) {
         currentEl.textContent = `[${run.current.index + 1}/${run.current.total}] ${run.current.title} @ ${run.current.company}${run.current.dryRun ? " · dry run" : ""}`;
       } else if (run.status === "running") {
-        currentEl.textContent = "Đang chuẩn bị CV và mở Firefox…";
+        currentEl.textContent = "Đang chuẩn bị CV và mở trình duyệt…";
       } else if (run.status === "completed") {
         currentEl.textContent = `Hoàn tất ${run.completed}/${run.total} việc.`;
       } else if (run.status === "cancelled") {
@@ -1218,7 +1237,7 @@
           </div>
           <div class="modal-body">
             <div class="confirm-banner">
-              Kiểm tra cửa sổ <strong>Firefox</strong> và <strong>CV sẽ đính kèm</strong> bên dưới trước khi gửi. Tool <strong>chưa bấm gửi</strong> — chỉ gửi sau khi bạn đồng ý.
+              Kiểm tra cửa sổ <strong>trình duyệt</strong> và <strong>CV sẽ đính kèm</strong> bên dưới trước khi gửi. Tool <strong>chưa bấm gửi</strong> — chỉ gửi sau khi bạn đồng ý.
             </div>
             ${cvBlock}
             <div>
@@ -1239,12 +1258,13 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Firefox / login
+  // Browser / login
   // ---------------------------------------------------------------------------
 
   function renderFirefoxView() {
     const overview = state.overview || {};
     const browser = state.browser;
+    const browserName = browserEngineName(browser?.engine || currentBrowserEngine());
     const browserLogins = overview.browserLogins || {};
     const activeRun = isRunActive(state.run);
     const platforms = (overview.platforms || []).filter((item) => item.id !== "generic");
@@ -1254,20 +1274,20 @@
       ? `<div class="browser-banner">
           <div>
             <div class="row-wrap">
-              <strong>${loginSuccess ? `Đăng nhập thành công · ${esc(browser.platformLabel)}` : browser.mode === "login" ? `Firefox đang mở để đăng nhập · ${esc(browser.platformLabel)}` : `Firefox đang mở việc thủ công · ${esc(browser.platformLabel)}`}</strong>
+              <strong>${loginSuccess ? `Đăng nhập thành công · ${esc(browser.platformLabel)}` : browser.mode === "login" ? `${esc(browserName)} đang mở để đăng nhập · ${esc(browser.platformLabel)}` : `${esc(browserName)} đang mở việc thủ công · ${esc(browser.platformLabel)}`}</strong>
               ${loginSuccess ? `<span class="badge success no-dot">Đã đăng nhập${browser.loggedInAt ? ` · ${esc(fmtDate(browser.loggedInAt))}` : ""}</span>` : ""}
             </div>
             <div class="small muted mt-8">${esc(browser.title || "Đang tải trang")}</div>
             <div class="tiny muted mono mt-8">${esc(browser.url)}</div>
             <div class="small muted mt-8">${
               loginSuccess
-                ? "Tool đã phát hiện phiên đăng nhập và lưu trạng thái vào máy. Bạn có thể đóng Firefox; phiên vẫn được giữ trong profile bền."
-                : "Đăng nhập / hoàn tất thao tác trực tiếp trong cửa sổ Firefox. Không nhập mật khẩu vào tool; phiên được lưu trong profile bền khi đóng cửa sổ."
+                ? `Tool đã phát hiện phiên đăng nhập và lưu trạng thái vào máy. Bạn có thể đóng ${browserName}; phiên vẫn được giữ trong profile bền.`
+                : `Đăng nhập / hoàn tất thao tác trực tiếp trong cửa sổ ${browserName}. Không nhập mật khẩu vào tool; phiên được lưu trong profile bền khi đóng cửa sổ.`
             }</div>
           </div>
-          <button type="button" class="btn btn-primary" data-action="browser-close">${icon("x")} Đóng Firefox</button>
+          <button type="button" class="btn btn-primary" data-action="browser-close">${icon("x")} Đóng ${esc(browserName)}</button>
         </div>`
-      : `<div class="notice info">Chưa có cửa sổ Firefox thủ công nào. Mở một nền tảng bên dưới để đăng nhập trước khi chạy ứng tuyển.</div>`;
+      : `<div class="notice info">Chưa có cửa sổ ${esc(browserName)} thủ công nào. Mở một nền tảng bên dưới để đăng nhập trước khi chạy ứng tuyển.</div>`;
     const loggedPlatforms = Object.values(browserLogins);
     const loginSummary = loggedPlatforms.length
       ? `<div class="notice info">
@@ -1330,9 +1350,9 @@
       <div class="stack">
         ${banner}
         ${loginSummary}
-        ${activeRun ? `<div class="notice">Không thể mở Firefox thủ công khi tiến trình ứng tuyển đang chạy. Hãy vào Hàng đợi để xem hoặc hủy tiến trình.</div>` : ""}
+        ${activeRun ? `<div class="notice">Không thể mở ${esc(browserName)} thủ công khi tiến trình ứng tuyển đang chạy. Hãy vào Hàng đợi để xem hoặc hủy tiến trình.</div>` : ""}
         <div class="section-head">
-          <div><h2>Nền tảng tuyển dụng</h2><p>Hỗ trợ ${platforms.length} nền tảng Việt Nam. Mở Firefox ở chế độ hiển thị để tự đăng nhập — tool không lưu mật khẩu, không vượt CAPTCHA/MFA.</p></div>
+          <div><h2>Nền tảng tuyển dụng</h2><p>Hỗ trợ ${platforms.length} nền tảng Việt Nam. Mở ${esc(browserName)} ở chế độ hiển thị để tự đăng nhập — tool không lưu mật khẩu, không vượt CAPTCHA/MFA.</p></div>
           <button type="button" class="btn btn-sm" data-action="refresh">${icon("refresh")} Làm mới</button>
         </div>
         <div class="platform-grid">${cards}</div>
@@ -1474,6 +1494,48 @@
     const derivedAnswers = Object.entries(answers.derived || {});
     const lastAtt = state.lastCvAttachment;
     const accountSection = renderAccountSection(settings, overview);
+
+    const browser = settings.browser || {};
+    const browserEngine = browser.engine || currentBrowserEngine();
+    const browserOptions = [
+      { id: "firefox", label: "Firefox (Playwright)" },
+      { id: "chrome", label: "Google Chrome" },
+      { id: "brave", label: "Brave" },
+    ];
+    const detected = browser.detected || {};
+    const detectedRow = (id, label) => {
+      const item = detected[id];
+      return `<div class="between"><span class="muted">${esc(label)}</span><strong>${item?.available ? `Tìm thấy: ${esc(item.path || "")}` : "Không tìm thấy"}</strong></div>`;
+    };
+    const browserSection = `
+      <section class="card settings-section" id="browser-settings-section">
+        <h2>Trình duyệt</h2>
+        <p class="section-desc">Chọn trình duyệt dùng cho đăng nhập thủ công, ứng tuyển và đăng xuất. Mỗi trình duyệt lưu phiên đăng nhập riêng; khi đổi trình duyệt bạn cần đăng nhập lại trong trình duyệt mới.</p>
+        <form id="browser-config-form" class="stack">
+          <div class="form-grid">
+            <div class="field">
+              <label for="cfg-browser-engine">Trình duyệt sử dụng</label>
+              <select id="cfg-browser-engine" name="browserEngine" class="select">
+                ${browserOptions.map((item) => `<option value="${esc(item.id)}" ${item.id === browserEngine ? "selected" : ""}>${esc(item.label)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field span-2" id="cfg-browser-path-field" ${browserEngine === "firefox" ? "hidden" : ""}>
+              <label for="cfg-browser-path">Đường dẫn thực thi (tùy chọn)</label>
+              <input id="cfg-browser-path" name="browserExecutablePath" class="input" type="text" value="${esc(browser.configuredPath || "")}" placeholder="${esc(detected[browserEngine]?.path || "/path/to/chrome-or-brave")}" />
+              <div class="hint">Để trống để tự động phát hiện. Hỗ trợ <span class="mono">~</span>. Chỉ áp dụng cho Chrome/Brave.</div>
+            </div>
+          </div>
+          <div class="stack-sm browser-status-list">
+            ${detectedRow("firefox", "Firefox (Playwright)")}
+            ${detectedRow("chrome", "Google Chrome")}
+            ${detectedRow("brave", "Brave")}
+          </div>
+          <div class="row-wrap">
+            <button type="submit" class="btn btn-primary">${icon("check")} Lưu trình duyệt</button>
+            <span class="hint">Đang dùng profile: <span class="mono">${esc(browser.profileDir || "")}</span></span>
+          </div>
+        </form>
+      </section>`;
 
     const configForm = `
       <section class="card settings-section">
@@ -1660,7 +1722,7 @@
     const secretsSection = `
       <section class="card settings-section">
         <h2>Secrets &amp; che log</h2>
-        <p class="section-desc">Giá trị được mã hoá AES-256-GCM, không hiển thị lại và được tự động che khỏi log/lỗi. Không nhập mật khẩu tài khoản tuyển dụng — hãy đăng nhập thủ công trong Firefox.</p>
+        <p class="section-desc">Giá trị được mã hoá AES-256-GCM, không hiển thị lại và được tự động che khỏi log/lỗi. Không nhập mật khẩu tài khoản tuyển dụng — hãy đăng nhập thủ công trong trình duyệt.</p>
         ${
           secrets.length === 0
             ? `<div class="hint">Không có secret nào khác.</div>`
@@ -1742,6 +1804,7 @@
         ${accountSection}
         ${profileSummary}
         ${configForm}
+        ${browserSection}
         ${llmKeyForm}
         ${cvSection}
         ${answersSection}
@@ -2052,7 +2115,7 @@
     renderView();
     updateShell();
     showToast(
-      body.dryRun ? "Đã bắt đầu chạy thử trong Firefox (không gửi đơn)." : "Đã bắt đầu tiến trình ứng tuyển trong Firefox.",
+      body.dryRun ? `Đã bắt đầu chạy thử trong ${currentBrowserLabel()} (không gửi đơn).` : `Đã bắt đầu tiến trình ứng tuyển trong ${currentBrowserLabel()}.`,
       "success",
     );
   }
@@ -2185,7 +2248,7 @@
           if (result.login) {
             showToast(`Đã phát hiện đăng nhập ${result.login.platformLabel} thành công.`, "success");
           } else {
-            showToast(`Đã mở Firefox tới ${result.browser.platformLabel}. Hãy đăng nhập thủ công rồi quay lại đây để đóng Firefox.`, "success");
+            showToast(`Đã mở ${currentBrowserLabel()} tới ${result.browser.platformLabel}. Hãy đăng nhập thủ công rồi quay lại đây để đóng ${currentBrowserLabel()}.`, "success");
           }
           await loadOverview();
           renderView();
@@ -2198,7 +2261,7 @@
           const result = await apiFetch("/api/browser/open", { method: "POST", body: { ref: el.dataset.ref } });
           state.browser = result.browser;
           closeModal();
-          showToast("Đã mở việc trong Firefox thủ công. Tool không tự gửi đơn.", "success");
+          showToast(`Đã mở việc trong ${currentBrowserLabel()} thủ công. Tool không tự gửi đơn.`, "success");
           await loadOverview();
           if (state.view === "firefox") renderView();
           updateShell();
@@ -2209,7 +2272,7 @@
         const platform = el.dataset.platform || "";
         const label = el.dataset.label || platform;
         if (!platform) return;
-        if (!window.confirm(`Đăng xuất ${label} khỏi Firefox trên máy này?`)) return;
+        if (!window.confirm(`Đăng xuất ${label} khỏi ${currentBrowserLabel()} trên máy này?`)) return;
         await guarded(el, async () => {
           const result = await apiFetch("/api/browser/logout", { method: "POST", body: { platform } });
           state.browser = result.browser ?? null;
@@ -2231,7 +2294,7 @@
           if (result.login) {
             showToast(`Đăng nhập ${result.login.platformLabel} thành công. Phiên đã lưu vào profile.`, "success");
           } else {
-            showToast("Đã đóng Firefox và lưu phiên vào profile.", "success");
+            showToast(`Đã đóng ${currentBrowserLabel()} và lưu phiên vào profile.`, "success");
           }
         });
         return;
@@ -2494,6 +2557,28 @@
         renderView();
         updateShell();
         showToast("Đã lưu cấu hình.", "success");
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        if (submit) submit.disabled = false;
+      }
+      return;
+    }
+    if (form.id === "browser-config-form") {
+      const values = Object.fromEntries(new FormData(form).entries());
+      const body = {
+        browserEngine: String(values.browserEngine ?? "firefox"),
+        browserExecutablePath: String(values.browserExecutablePath ?? "").trim(),
+      };
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      try {
+        const result = await apiFetch("/api/settings/config", { method: "POST", body });
+        state.settings = result.settings;
+        await Promise.allSettled([loadOverview(), loadSettings()]);
+        renderView();
+        updateShell();
+        showToast("Đã lưu trình duyệt.", "success");
       } catch (error) {
         showToast(error.message, "error");
       } finally {
@@ -2799,6 +2884,11 @@
     }
     if (target.id === "run-cv" && target instanceof HTMLSelectElement) {
       state.runForm.cv = target.value;
+      return;
+    }
+    if (target.id === "cfg-browser-engine" && target instanceof HTMLSelectElement) {
+      const pathField = document.getElementById("cfg-browser-path-field");
+      if (pathField instanceof HTMLElement) pathField.hidden = target.value === "firefox";
       return;
     }
     if (target.id === "cfg-llm-provider" && target instanceof HTMLSelectElement) {
