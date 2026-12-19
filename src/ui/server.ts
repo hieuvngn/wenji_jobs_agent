@@ -246,6 +246,33 @@ function sendText(res: ServerResponse, status: number, text: string, contentType
   res.end(text);
 }
 
+function sendPdfInline(res: ServerResponse, rootPath: string, filePath: string, label: string): void {
+  const root = path.resolve(rootPath);
+  let realRoot: string;
+  let realTarget: string;
+  try {
+    realRoot = fs.realpathSync(root);
+    realTarget = fs.realpathSync(path.resolve(filePath));
+  } catch {
+    throw new NotFoundError("File CV không còn tồn tại trên máy.");
+  }
+  if (!realTarget.startsWith(`${realRoot}${path.sep}`) || !fs.statSync(realTarget).isFile()) {
+    throw new NotFoundError("File CV không hợp lệ.");
+  }
+  const content = fs.readFileSync(realTarget);
+  const safeLabel = label || "cv.pdf";
+  const asciiName = safeLabel.replace(/[^\x20-\x7E]/g, "_").replace(/["\\\r\n]/g, "_") || "cv.pdf";
+  res.writeHead(200, {
+    "Content-Type": "application/pdf",
+    "Content-Length": String(content.length),
+    "Content-Disposition": `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(safeLabel)}`,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+  });
+  res.end(content);
+}
+
 const DENIED_HTML = `<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Personal AI Job Application Tool</title>
@@ -1226,30 +1253,16 @@ export class UiApp implements UiHost {
     if (method === "GET" && pathname === "/api/apply/current/cv") {
       const pendingCv = this.runManager.getPendingCvFile();
       if (!pendingCv) throw new NotFoundError("Chưa có CV nào đang chờ bạn xác nhận gửi.");
-      const root = path.resolve(this.ctx.config.cvDir);
-      let realRoot: string;
-      let realTarget: string;
-      try {
-        realRoot = fs.realpathSync(root);
-        realTarget = fs.realpathSync(path.resolve(pendingCv.path));
-      } catch {
-        throw new NotFoundError("File CV không còn tồn tại trên máy.");
-      }
-      if (!realTarget.startsWith(`${realRoot}${path.sep}`) || !fs.statSync(realTarget).isFile()) {
-        throw new NotFoundError("File CV không hợp lệ.");
-      }
-      const content = fs.readFileSync(realTarget);
-      const label = pendingCv.label || "cv.pdf";
-      const asciiName = label.replace(/[^\x20-\x7E]/g, "_").replace(/["\\\r\n]/g, "_") || "cv.pdf";
-      res.writeHead(200, {
-        "Content-Type": "application/pdf",
-        "Content-Length": String(content.length),
-        "Content-Disposition": `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(label)}`,
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "no-referrer",
-      });
-      res.end(content);
+      sendPdfInline(res, this.ctx.config.cvDir, pendingCv.path, pendingCv.label);
+      return;
+    }
+    if (method === "GET" && pathname === "/api/cv/preview") {
+      const documentId = url.searchParams.get("doc")?.trim() || undefined;
+      const fileName = url.searchParams.get("file")?.trim() || undefined;
+      if (documentId && fileName) throw new ConfigError("Chỉ truyền một trong doc hoặc file để xem CV.");
+      const profile = await this.loadProfileOrNull();
+      const preview = await service.resolveCvPreview(this.ctx, profile, { documentId, fileName });
+      sendPdfInline(res, this.ctx.config.cvDir, preview.path, preview.label);
       return;
     }
     if (method === "GET" && pathname === "/api/settings") {

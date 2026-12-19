@@ -480,6 +480,36 @@ describe("standalone local UI server", () => {
     expect(overview.browserLogins.itviec?.loggedInAt).toBe("2026-12-19T11:00:00.000Z");
   });
 
+  it("serves CV previews in Settings for the current CV and uploaded PDF files", async () => {
+    await startHarness();
+    const current = await api("/api/cv/preview");
+    expect(current.status).toBe(200);
+    expect(current.headers.get("content-type")).toBe("application/pdf");
+    expect(current.headers.get("cache-control")).toBe("no-store");
+    expect(Buffer.from(await current.arrayBuffer()).subarray(0, 4).toString("latin1")).toBe("%PDF");
+
+    const missing = await api("/api/cv/preview?file=missing.pdf");
+    expect(missing.status).toBe(404);
+    const both = await api("/api/cv/preview?doc=doc-1&file=settings-preview.pdf");
+    expect(both.status).toBe(400);
+    expect((await api("/api/cv/preview", { token: null })).status).toBe(401);
+
+    const upload = await api("/api/cv/prepare", {
+      method: "POST",
+      body: {
+        fileName: "settings-preview.pdf",
+        dataBase64: Buffer.from("%PDF-1.4\nsettings preview\n").toString("base64"),
+      },
+    });
+    expect(upload.status).toBe(200);
+    const uploadData = (await upload.json()) as { attachment: { path: string } };
+    const uploadedName = path.basename(uploadData.attachment.path);
+    const uploaded = await api(`/api/cv/preview?file=${encodeURIComponent(uploadedName)}`);
+    expect(uploaded.status).toBe(200);
+    expect(uploaded.headers.get("content-type")).toBe("application/pdf");
+    expect(Buffer.from(await uploaded.arrayBuffer()).subarray(0, 4).toString("latin1")).toBe("%PDF");
+  });
+
   it("lists jobs, shows details, selects and skips through the API", async () => {
     await startHarness();
     const listingId = makeJob().listingId!;

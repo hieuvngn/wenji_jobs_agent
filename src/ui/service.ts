@@ -22,6 +22,7 @@ import {
   type ConfigFile,
 } from "../config";
 import { deriveProfileAnswers, loadAnswers, setAnswer, unsetAnswer } from "../integration/answers";
+import { prepareCvAttachment } from "../integration/cv";
 import { getAccountStatus } from "../integration/website-sync";
 import {
   loadLocalProfile,
@@ -600,6 +601,31 @@ export async function prepareCvUpload(
   if (input.documentId) flags.doc = input.documentId;
   const result = await runJsonCommand<Record<string, unknown>>(ctx, (shadow) => cvPrepareCommand(shadow, flags));
   return result.data;
+}
+
+export async function resolveCvPreview(
+  ctx: CliContext,
+  profile: CandidateProfile | null,
+  input: { documentId?: string; fileName?: string },
+): Promise<{ path: string; label: string; kind: string }> {
+  if (input.fileName) {
+    const resolved = resolveCvFileInDir(ctx.config.cvDir, input.fileName);
+    if (!resolved) throw new NotFoundError("File CV không tồn tại trong thư mục tool.");
+    const bytes = fs.readFileSync(resolved);
+    if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-") {
+      throw new ConfigError("File CV không phải PDF hợp lệ.");
+    }
+    return { path: resolved, label: path.basename(resolved), kind: "cv_file" };
+  }
+  if (!profile) {
+    throw new NotFoundError("Chưa có hồ sơ/CV đồng bộ từ website. Hãy đồng bộ tài khoản trước để xem CV.");
+  }
+  return prepareCvAttachment({
+    profile,
+    cvDir: ctx.config.cvDir,
+    cvObjectsDir: ctx.config.syncObjectsDir,
+    documentId: input.documentId,
+  });
 }
 
 export function setSavedAnswer(ctx: CliContext, key: string, value: string) {
