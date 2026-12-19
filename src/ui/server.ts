@@ -98,6 +98,12 @@ export type UiRunSnapshot = {
     submitFrame: string[];
     summary: string;
     requestedAt: string;
+    cv: {
+      label: string;
+      kind: string;
+      sha256: string;
+      url: string;
+    } | null;
   } | null;
   jobs: UiRunJobSummary[];
   logs: Array<{ at: string; ref: string | null; line: string }>;
@@ -250,6 +256,8 @@ class RunManager {
   private run: RunRecord | null = null;
   private confirmResolver: { confirmId: string; resolve: (approved: boolean) => void } | null = null;
   private donePromise: Promise<void> | null = null;
+  private pendingCvPath: string | null = null;
+  private pendingCvLabel = "cv.pdf";
 
   constructor(private readonly host: UiHost) {}
 
@@ -279,6 +287,17 @@ class RunManager {
       ...(run.exitCode !== undefined ? { exitCode: run.exitCode } : {}),
       cancelling: run.cancelling,
     };
+  }
+
+  private clearPendingCv(): void {
+    this.pendingCvPath = null;
+    this.pendingCvLabel = "cv.pdf";
+  }
+
+  getPendingCvFile(): { path: string; label: string; kind: string; sha256: string } | null {
+    const cv = this.run?.pendingConfirm?.cv;
+    if (!cv || !this.pendingCvPath) return null;
+    return { path: this.pendingCvPath, label: this.pendingCvLabel, kind: cv.kind, sha256: cv.sha256 };
   }
 
   private publish(): void {
@@ -401,6 +420,7 @@ class RunManager {
       cancelling: false,
       abort,
     };
+    this.clearPendingCv();
     this.run = run;
     this.pushLog(
       run,
@@ -431,6 +451,8 @@ class RunManager {
               if (abort.signal.aborted) return false;
               const confirmId = crypto.randomUUID();
               run.status = "awaiting_confirmation";
+              this.pendingCvPath = request.cv.path;
+              this.pendingCvLabel = request.cv.label || "cv.pdf";
               run.pendingConfirm = {
                 confirmId,
                 ref: request.ref,
@@ -440,6 +462,12 @@ class RunManager {
                 submitFrame: request.report.submitFrame ?? [],
                 summary: request.report.summary ?? "",
                 requestedAt: new Date().toISOString(),
+                cv: {
+                  label: request.cv.label || "cv.pdf",
+                  kind: request.cv.kind,
+                  sha256: request.cv.sha256,
+                  url: "/api/apply/current/cv",
+                },
               };
               this.publish();
               return await new Promise<boolean>((resolve) => {
@@ -456,6 +484,7 @@ class RunManager {
           run.finishedAt = new Date().toISOString();
           run.current = null;
           run.pendingConfirm = null;
+          this.clearPendingCv();
           this.publish();
         }
       } catch (error) {
@@ -464,6 +493,7 @@ class RunManager {
         run.finishedAt = new Date().toISOString();
         run.current = null;
         run.pendingConfirm = null;
+        this.clearPendingCv();
         this.pushLog(run, `Lỗi tiến trình: ${run.error}`);
         this.publish();
       } finally {
@@ -520,6 +550,7 @@ class RunManager {
     }
     if (event.type === "confirm_resolved") {
       run.pendingConfirm = null;
+      this.clearPendingCv();
       if (run.status === "awaiting_confirmation") run.status = "running";
       this.publish();
       return;
@@ -546,6 +577,7 @@ class RunManager {
       run.completed += 1;
       run.current = null;
       run.pendingConfirm = null;
+      this.clearPendingCv();
       this.publish();
       return;
     }
@@ -555,6 +587,7 @@ class RunManager {
       run.finishedAt = new Date().toISOString();
       run.current = null;
       run.pendingConfirm = null;
+      this.clearPendingCv();
       run.cancelling = false;
       this.publish();
     }
@@ -569,6 +602,7 @@ class RunManager {
     this.run.pendingConfirm = null;
     this.run.status = "running";
     this.confirmResolver = null;
+    this.clearPendingCv();
     this.pushLog(this.run, approved ? "Người dùng đã xác nhận gửi đơn." : "Người dùng từ chối gửi đơn.");
     this.publish();
     resolver?.resolve(approved);
@@ -583,6 +617,7 @@ class RunManager {
       const resolver = this.confirmResolver;
       this.confirmResolver = null;
       this.run.pendingConfirm = null;
+      this.clearPendingCv();
       if (this.run.status === "awaiting_confirmation") this.run.status = "running";
       this.run.abort.abort();
       resolver?.resolve(false);
@@ -1186,6 +1221,35 @@ export class UiApp implements UiHost {
     }
     if (method === "GET" && pathname === "/api/apply/current") {
       sendJson(res, 200, { run: this.runManager.snapshot() });
+      return;
+    }
+    if (method === "GET" && pathname === "/api/apply/current/cv") {
+      const pendingCv = this.runManager.getPendingCvFile();
+      if (!pendingCv) throw new NotFoundError("Chưa có CV nào đang chờ bạn xác nhận gửi.");
+      const root = path.resolve(this.ctx.config.cvDir);
+      let realRoot: string;
+      let realTarget: string;
+      try {
+        realRoot = fs.realpathSync(root);
+        realTarget = fs.realpathSync(path.resolve(pendingCv.path));
+      } catch {
+        throw new NotFoundError("File CV không còn tồn tại trên máy.");
+      }
+      if (!realTarget.startsWith(`${realRoot}${path.sep}`) || !fs.statSync(realTarget).isFile()) {
+        throw new NotFoundError("File CV không hợp lệ.");
+      }
+      const content = fs.readFileSync(realTarget);
+      const label = pendingCv.label || "cv.pdf";
+      const asciiName = label.replace(/[^\x20-\x7E]/g, "_").replace(/["\\\r\n]/g, "_") || "cv.pdf";
+      res.writeHead(200, {
+        "Content-Type": "application/pdf",
+        "Content-Length": String(content.length),
+        "Content-Disposition": `inline; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(label)}`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      });
+      res.end(content);
       return;
     }
     if (method === "GET" && pathname === "/api/settings") {

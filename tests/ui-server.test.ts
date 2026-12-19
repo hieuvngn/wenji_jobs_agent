@@ -803,6 +803,19 @@ describe("standalone local UI server", () => {
     const pending = await waitForRun((run) => run.status === "awaiting_confirmation" && Boolean(run.pendingConfirm));
     expect(pending.status).toBe("awaiting_confirmation");
     expect(pending.pendingConfirm!.title).toBe("Nhân Viên Kế Toán");
+    expect(pending.pendingConfirm!.cv).toMatchObject({
+      label: "cv-v1.pdf",
+      kind: "cv_text_render",
+      url: "/api/apply/current/cv",
+    });
+    const cvPreview = await api("/api/apply/current/cv");
+    expect(cvPreview.status).toBe(200);
+    expect(cvPreview.headers.get("content-type")).toBe("application/pdf");
+    expect(cvPreview.headers.get("cache-control")).toBe("no-store");
+    expect(cvPreview.headers.get("content-disposition")).toContain("inline");
+    const cvBytes = Buffer.from(await cvPreview.arrayBuffer());
+    expect(cvBytes.subarray(0, 4).toString("latin1")).toBe("%PDF");
+    expect((await api("/api/apply/current/cv", { token: null })).status).toBe(401);
 
     const conflict = await api("/api/apply/start", { method: "POST", body: { all: true, dryRun: false, autoSubmit: false } });
     expect(conflict.status).toBe(400);

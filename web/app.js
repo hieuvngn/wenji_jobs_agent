@@ -1185,9 +1185,26 @@
     if (renderedConfirmId === pending.confirmId) return;
     renderedConfirmId = pending.confirmId;
     const frameText = pending.submitFrame?.length ? ` (trong iframe: ${pending.submitFrame.join(" › ")})` : "";
+    const cv = pending.cv;
+    const cvUrl = cv?.url ? apiUrl(cv.url) : "";
+    const cvBlock = cv
+      ? `<div>
+          <div class="between">
+            <div class="field-label">CV sẽ đính kèm</div>
+            <a class="btn btn-sm" href="${esc(cvUrl)}" target="_blank" rel="noopener noreferrer">${icon("external")} Mở CV trong tab mới</a>
+          </div>
+          <div class="small" style="margin:6px 0 8px">
+            <strong>${esc(cv.label || "cv.pdf")}</strong>
+            <span class="badge no-dot neutral">${esc(cv.kind || "cv")}</span>
+            <span class="mono muted">sha256 ${esc(String(cv.sha256 || "").slice(0, 12))}…</span>
+          </div>
+          <iframe src="${esc(cvUrl)}" title="Xem trước CV sẽ đính kèm" style="width:100%;height:min(45vh,380px);border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
+          <div class="hint mt-8">Kiểm tra kỹ CV trước khi bấm “Gửi đơn ứng tuyển”. Nếu trình duyệt không hiển thị PDF, bấm “Mở CV trong tab mới”.</div>
+        </div>`
+      : `<div class="notice info">Không có thông tin CV để xem trước.</div>`;
     root.innerHTML = `
       <div class="modal-backdrop" role="presentation">
-        <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
           <div class="modal-head">
             <div>
               <span class="badge requires_action">Chờ bạn xác nhận</span>
@@ -1197,8 +1214,9 @@
           </div>
           <div class="modal-body">
             <div class="confirm-banner">
-              Kiểm tra cửa sổ <strong>Firefox</strong> đang mở để xem lại thông tin đã điền. Tool <strong>chưa bấm gửi</strong> — chỉ gửi sau khi bạn đồng ý.
+              Kiểm tra cửa sổ <strong>Firefox</strong> và <strong>CV sẽ đính kèm</strong> bên dưới trước khi gửi. Tool <strong>chưa bấm gửi</strong> — chỉ gửi sau khi bạn đồng ý.
             </div>
+            ${cvBlock}
             <div>
               <div class="field-label">Nút gửi được nhận diện</div>
               <pre class="pre-block">${esc(pending.submitSelector || "(không có)")}${esc(frameText)}</pre>

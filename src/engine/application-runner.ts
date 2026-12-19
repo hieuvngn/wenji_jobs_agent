@@ -14,6 +14,7 @@ import type {
   ApplicationRecord,
   ApplicationStatus,
   ConfirmationProof,
+  CvAttachment,
   JobPosting,
   RuntimeConfig,
 } from "../types";
@@ -25,6 +26,7 @@ export type ConfirmSubmitRequest = {
   ref: string;
   job: JobPosting;
   report: FinishReport;
+  cv: CvAttachment;
 };
 
 export type ApplicationRunEvent =
@@ -432,7 +434,7 @@ export async function runApplications(
                 job: { title: job.title, company: job.company },
                 report,
               });
-              const approved = await options.confirmSubmit({ ref: record.id, job, report });
+              const approved = await options.confirmSubmit({ ref: record.id, job, report, cv });
               emit({ type: "confirm_resolved", ref: record.id, approved });
               return approved;
             },
