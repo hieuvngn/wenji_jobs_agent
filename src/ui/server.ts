@@ -10,11 +10,25 @@ import { createCliContext, requireGateway, type CliContext } from "../commands/c
 import { packageRoot, type ConfigOverrides } from "../config";
 import { runApplications, type ApplicationRunDeps, type ApplicationRunEvent } from "../engine/application-runner";
 import { AgentError, CancelledError, ConfigError, MissingCvError, NotFoundError, RateLimitError } from "../errors";
-import { ensureFreshSync, getAccountStatus } from "../integration/website-sync";
+import { deleteSyncCache } from "../integration/sync-store";
+import {
+  SITE_TOKEN_SECRET,
+  buildConnectUrl,
+  ensureFreshSync,
+  exchangeCode,
+  generateLoginPkce,
+  getAccountStatus,
+  revokeSiteToken,
+  runSync,
+  type AccountStatus,
+} from "../integration/website-sync";
 import { LLM_API_FORMATS, LLM_PROVIDERS } from "../types";
 import * as service from "./service";
 
 const DEFAULT_PORT = 4310;
+const PENDING_LOGIN_TTL_MS = 10 * 60 * 1000;
+const MAX_PENDING_LOGINS = 5;
+const ACCOUNT_CALLBACK_PATH = "/api/account/callback";
 const STATIC_FILES: Record<string, string> = {
   "/": "index.html",
   "/app.js": "app.js",
@@ -98,6 +112,12 @@ type ManualBrowserInfo = {
   url: string;
   title: string;
   openedAt: string;
+};
+
+type PendingLogin = {
+  codeVerifier: string;
+  redirectUri: string;
+  createdAt: number;
 };
 
 function constantTimeEqual(left: string, right: string): boolean {
@@ -578,6 +598,7 @@ export interface UiHost {
 
 export class UiApp implements UiHost {
   readonly token: string;
+  readonly pendingLogins = new Map<string, PendingLogin>();
   private ctx: CliContext;
   private readonly overrides: ConfigOverrides;
   private readonly listeners = new Set<EventListener>();
@@ -727,6 +748,25 @@ export class UiApp implements UiHost {
     return this.openManualBrowser("job", null, "Công việc thủ công", url);
   }
 
+  private async getOverviewAccount(ctx: CliContext): Promise<AccountStatus & { syncWarning?: string }> {
+    let account: AccountStatus & { syncWarning?: string } = getAccountStatus({
+      config: ctx.config,
+      secrets: ctx.secrets,
+    });
+    if (account.hasToken && account.stale) {
+      try {
+        const sync = await ensureFreshSync({ config: ctx.config, secrets: ctx.secrets });
+        account = {
+          ...getAccountStatus({ config: ctx.config, secrets: ctx.secrets }),
+          ...(sync.warning ? { syncWarning: sync.warning } : {}),
+        };
+      } catch (error) {
+        account = { ...account, error: ctx.redactor(error instanceof Error ? error.message : String(error)) };
+      }
+    }
+    return account;
+  }
+
   private async handleOverview(): Promise<unknown> {
     const ctx = this.ctx;
     const queue = await service.uiQueue(ctx);
@@ -744,7 +784,7 @@ export class UiApp implements UiHost {
         version: "1.2.0",
         homeDir: ctx.config.homeDir,
       },
-      account: getAccountStatus({ config: ctx.config, secrets: ctx.secrets }),
+      account: await this.getOverviewAccount(ctx),
       llm: {
         configured: Boolean(ctx.config.llm.apiKey),
         provider: ctx.config.llm.provider,
@@ -852,11 +892,93 @@ export class UiApp implements UiHost {
     return [header, query, cookie].some((candidate) => Boolean(candidate && constantTimeEqual(candidate, this.token)));
   }
 
+  private prunePendingLogins(now = Date.now()): void {
+    for (const [state, pending] of this.pendingLogins) {
+      if (now - pending.createdAt > PENDING_LOGIN_TTL_MS) this.pendingLogins.delete(state);
+    }
+  }
+
+  private reservePendingLoginSlot(): void {
+    while (this.pendingLogins.size >= MAX_PENDING_LOGINS) {
+      let oldestState: string | null = null;
+      let oldestCreatedAt = Number.POSITIVE_INFINITY;
+      for (const [state, pending] of this.pendingLogins) {
+        if (pending.createdAt < oldestCreatedAt) {
+          oldestCreatedAt = pending.createdAt;
+          oldestState = state;
+        }
+      }
+      if (oldestState === null) break;
+      this.pendingLogins.delete(oldestState);
+    }
+  }
+
+  private sendRedirect(res: ServerResponse, location: string): void {
+    res.writeHead(302, { Location: location, "Cache-Control": "no-store" });
+    res.end();
+  }
+
+  private async handleAccountCallback(res: ServerResponse, url: URL): Promise<void> {
+    const state = url.searchParams.get("state") ?? "";
+    const error = url.searchParams.get("error");
+    const code = url.searchParams.get("code");
+    this.prunePendingLogins();
+    const pending = state ? this.pendingLogins.get(state) : undefined;
+    if (!pending) {
+      this.sendRedirect(
+        res,
+        `/?account=error&message=${encodeURIComponent("State đăng nhập không hợp lệ hoặc đã hết hạn.")}`,
+      );
+      return;
+    }
+    this.pendingLogins.delete(state);
+    if (error) {
+      if (error === "access_denied") {
+        this.sendRedirect(res, "/?account=denied");
+        return;
+      }
+      const detail = url.searchParams.get("error_description") || error;
+      this.sendRedirect(res, `/?account=error&message=${encodeURIComponent(this.ctx.redactor(detail))}`);
+      return;
+    }
+    if (!code) {
+      this.sendRedirect(res, `/?account=error&message=${encodeURIComponent("Website không trả mã đăng nhập.")}`);
+      return;
+    }
+    try {
+      const exchanged = await exchangeCode({
+        siteUrl: this.ctx.config.siteUrl,
+        code,
+        codeVerifier: pending.codeVerifier,
+        clientName: "job-agent-ui",
+      });
+      this.ctx.secrets.set(SITE_TOKEN_SECRET, exchanged.token);
+    } catch (error) {
+      const message = this.ctx.redactor(error instanceof Error ? error.message : String(error));
+      this.sendRedirect(res, `/?account=error&message=${encodeURIComponent(message)}`);
+      return;
+    }
+    let syncFailed = false;
+    try {
+      await runSync({ config: this.ctx.config, secrets: this.ctx.secrets });
+    } catch {
+      syncFailed = true;
+    }
+    let location = `/?token=${encodeURIComponent(this.token)}&account=connected`;
+    if (syncFailed) location += "&sync=failed";
+    this.emit("refresh", { scope: "account" });
+    this.sendRedirect(res, location);
+  }
+
   async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const host = headerString(req.headers.host) ?? `127.0.0.1:${this.port}`;
     const url = new URL(req.url ?? "/", `http://${host}`);
     const method = req.method ?? "GET";
     try {
+      if (method === "GET" && url.pathname === ACCOUNT_CALLBACK_PATH) {
+        await this.handleAccountCallback(res, url);
+        return;
+      }
       if (method === "GET" || method === "HEAD") {
         const staticName = STATIC_FILES[url.pathname];
         if (staticName) {
@@ -983,6 +1105,10 @@ export class UiApp implements UiHost {
       sendJson(res, 200, await this.getSettingsPayload());
       return;
     }
+    if (method === "GET" && pathname === "/api/account") {
+      sendJson(res, 200, getAccountStatus({ config: this.ctx.config, secrets: this.ctx.secrets }));
+      return;
+    }
     if (method === "GET" && pathname.startsWith("/api/proofs/")) {
       const ref = decodeURIComponent(pathname.slice("/api/proofs/".length));
       const record = this.ctx.store.getApplication(ref);
@@ -1084,6 +1210,55 @@ export class UiApp implements UiHost {
     }
     if (pathname === "/api/settings/config") {
       sendJson(res, 200, await this.handleSettingsConfig(body));
+      return;
+    }
+    if (pathname === "/api/account/login/start") {
+      this.prunePendingLogins();
+      this.reservePendingLoginSlot();
+      const pkce = generateLoginPkce();
+      const redirectUri = `http://127.0.0.1:${this.port}${ACCOUNT_CALLBACK_PATH}`;
+      this.pendingLogins.set(pkce.state, {
+        codeVerifier: pkce.codeVerifier,
+        redirectUri,
+        createdAt: Date.now(),
+      });
+      const authorizeUrl = buildConnectUrl({
+        siteUrl: this.ctx.config.siteUrl,
+        redirectUri,
+        state: pkce.state,
+        codeChallenge: pkce.codeChallenge,
+        clientName: "job-agent-ui",
+      });
+      void openExternalUrl(authorizeUrl);
+      sendJson(res, 200, { authorizeUrl });
+      return;
+    }
+    if (pathname === "/api/account/sync") {
+      const summary = await runSync({ config: this.ctx.config, secrets: this.ctx.secrets });
+      this.emit("refresh", { scope: "account" });
+      sendJson(res, 200, summary);
+      return;
+    }
+    if (pathname === "/api/account/logout") {
+      let token: string | null = null;
+      try {
+        token = this.ctx.secrets.get(SITE_TOKEN_SECRET);
+      } catch {
+        token = null;
+      }
+      if (token) {
+        try {
+          await revokeSiteToken({ siteUrl: this.ctx.config.siteUrl, token });
+        } catch {
+          // Best effort; logout still clears local state.
+        }
+      }
+      this.ctx.secrets.unset(SITE_TOKEN_SECRET);
+      deleteSyncCache(this.ctx.config.syncDir);
+      await this.reloadContext();
+      deleteSyncCache(this.ctx.config.syncDir);
+      this.emit("refresh", { scope: "account" });
+      sendJson(res, 200, { ok: true });
       return;
     }
     if (pathname === "/api/settings/llm-key") {

@@ -1,4 +1,6 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FirefoxBrowser } from "../src/browser/session";
@@ -8,6 +10,8 @@ import { StateStore } from "../src/store/state-store";
 import type { ApplicationRunDeps } from "../src/engine/application-runner";
 import { CancelledError } from "../src/errors";
 import type { PlatformGateway } from "../src/integration/gateway";
+import { readSnapshot, writeSnapshot } from "../src/integration/sync-store";
+import { SITE_TOKEN_SECRET } from "../src/integration/website-sync";
 import { startUiServer, type StartedUiServer, type UiRunSnapshot } from "../src/ui/server";
 import type { CandidateProfile, JobPosting, JobQuery } from "../src/types";
 import { makeJob, makeProfile, makeTempDir } from "./helpers";
@@ -39,6 +43,124 @@ class FakeGateway implements PlatformGateway {
 }
 
 const TOKEN = "test-token-0123456789abcdef0123456789abcdef";
+
+const ACCOUNT = {
+  id: "33333333-3333-4333-8333-333333333333",
+  email: "candidate@example.com",
+  name: "Nguyễn Văn A",
+};
+
+type MockWebsiteState = {
+  token: string;
+  expectedCode: string;
+  expectedChallenge: string | null;
+  tokenRequests: Array<Record<string, unknown>>;
+  syncRequests: Array<{ auth: string | null }>;
+  revokedTokens: Array<string | null>;
+  failSync: boolean;
+  syncedAt: string;
+  jobs: JobPosting[];
+};
+
+type MockWebsite = {
+  baseUrl: string;
+  state: MockWebsiteState;
+  close: () => Promise<void>;
+};
+
+function readRequestBody(req: http.IncomingMessage): Promise<string> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+  });
+}
+
+async function startMockWebsite(): Promise<MockWebsite> {
+  const state: MockWebsiteState = {
+    token: "site-token-ui-test-abcdefghijklmnopqrstuvwxyz",
+    expectedCode: "ui-auth-code-1",
+    expectedChallenge: null,
+    tokenRequests: [],
+    syncRequests: [],
+    revokedTokens: [],
+    failSync: false,
+    syncedAt: new Date().toISOString(),
+    jobs: [makeJob({ id: "job-ui-1" })],
+  };
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    const sendJson = (status: number, value: unknown) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(value));
+    };
+    if (req.method === "POST" && url.pathname === "/api/job-agent/token") {
+      const body = JSON.parse((await readRequestBody(req)) || "{}") as Record<string, unknown>;
+      state.tokenRequests.push(body);
+      const verifier = typeof body.code_verifier === "string" ? body.code_verifier : "";
+      const challenge = crypto.createHash("sha256").update(verifier, "utf8").digest("base64url");
+      if (body.code !== state.expectedCode || challenge !== state.expectedChallenge) {
+        sendJson(400, { error: "INVALID_CODE" });
+        return;
+      }
+      sendJson(200, {
+        token: state.token,
+        tokenType: "Bearer",
+        expiresAt: "2027-03-19T00:00:00.000Z",
+        account: ACCOUNT,
+      });
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/job-agent/sync") {
+      const auth = req.headers.authorization ?? null;
+      state.syncRequests.push({ auth });
+      if (state.failSync) {
+        sendJson(500, { error: "BOOM" });
+        return;
+      }
+      if (auth !== `Bearer ${state.token}`) {
+        sendJson(401, { error: "UNAUTHENTICATED" });
+        return;
+      }
+      sendJson(200, {
+        version: 1,
+        syncedAt: state.syncedAt,
+        account: ACCOUNT,
+        profile: null,
+        jobs: state.jobs,
+        nextCursor: null,
+      });
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/job-agent/revoke") {
+      const auth = req.headers.authorization ?? null;
+      state.revokedTokens.push(auth);
+      if (auth !== `Bearer ${state.token}`) {
+        sendJson(401, { error: "UNAUTHENTICATED" });
+        return;
+      }
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    sendJson(404, { error: "NOT_FOUND" });
+  });
+  const listening = Promise.withResolvers<void>();
+  server.listen(0, "127.0.0.1", () => listening.resolve());
+  await listening.promise;
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("unexpected mock website address");
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    state,
+    close: () => {
+      const closed = Promise.withResolvers<void>();
+      server.close(() => closed.resolve());
+      server.closeAllConnections?.();
+      return closed.promise;
+    },
+  };
+}
 
 function fakeRunnerDeps(): ApplicationRunDeps {
   return {
@@ -94,11 +216,41 @@ describe("standalone local UI server", () => {
   let started: StartedUiServer | null = null;
   let home = "";
   let gateway: FakeGateway;
+  const extraClosers: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
     if (started) await started.close();
     started = null;
+    while (extraClosers.length > 0) await extraClosers.pop()!();
   });
+
+  async function openMockWebsite(): Promise<MockWebsite> {
+    const site = await startMockWebsite();
+    extraClosers.push(site.close);
+    return site;
+  }
+
+  async function beginWebsiteLogin(site: MockWebsite): Promise<{ state: string; authorizeUrl: URL }> {
+    const res = await api("/api/account/login/start", { method: "POST", body: {} });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { authorizeUrl: string };
+    const parsed = new URL(data.authorizeUrl);
+    const state = parsed.searchParams.get("state");
+    expect(state).toBeTruthy();
+    site.state.expectedChallenge = parsed.searchParams.get("code_challenge");
+    return { state: state!, authorizeUrl: parsed };
+  }
+
+  async function completeWebsiteLogin(site: MockWebsite): Promise<string> {
+    const { state } = await beginWebsiteLogin(site);
+    const base = started!.url.split("/?")[0];
+    const callback = await fetch(
+      `${base}/api/account/callback?code=${encodeURIComponent(site.state.expectedCode)}&state=${encodeURIComponent(state)}`,
+      { redirect: "manual" },
+    );
+    expect(callback.status).toBe(302);
+    return callback.headers.get("location") ?? "";
+  }
 
   async function startHarness(
     options: {
@@ -582,5 +734,197 @@ describe("standalone local UI server", () => {
     expect(second.reason).toBe("submit_declined");
     expect(second.submitAttemptedAt).toBeUndefined();
     expect(gateway.jobs).toHaveLength(2);
+  });
+
+  it("starts website login and completes the callback without an API token", async () => {
+    const site = await openMockWebsite();
+    const server = await startHarness({ env: { JOB_AGENT_SITE_URL: site.baseUrl } });
+    const base = server.url.split("/?")[0];
+    const startRes = await api("/api/account/login/start", { method: "POST", body: {} });
+    expect(startRes.status).toBe(200);
+    const startData = (await startRes.json()) as { authorizeUrl: string };
+    const authorize = new URL(startData.authorizeUrl);
+    expect(authorize.pathname).toBe("/job-agent/connect");
+    expect(authorize.searchParams.get("redirect_uri")).toBe(
+      `http://127.0.0.1:${server.port}/api/account/callback`,
+    );
+    expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
+    const state = authorize.searchParams.get("state")!;
+    const challenge = authorize.searchParams.get("code_challenge")!;
+    expect(state).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(challenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(server.app.pendingLogins.has(state)).toBe(true);
+    site.state.expectedChallenge = challenge;
+
+    const callback = await fetch(
+      `${base}/api/account/callback?code=${encodeURIComponent(site.state.expectedCode)}&state=${encodeURIComponent(state)}`,
+      { redirect: "manual" },
+    );
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("location")).toBe(`/?token=${TOKEN}&account=connected`);
+    expect(server.app.pendingLogins.has(state)).toBe(false);
+    expect(site.state.tokenRequests).toHaveLength(1);
+    expect(site.state.tokenRequests[0]).toMatchObject({ code: site.state.expectedCode });
+    expect(typeof site.state.tokenRequests[0]!.code_verifier).toBe("string");
+    expect(server.app.context().secrets.get(SITE_TOKEN_SECRET)).toBe(site.state.token);
+    const snapshot = readSnapshot(server.app.context().config.syncDir);
+    expect(snapshot?.account).toEqual(ACCOUNT);
+    expect(snapshot?.jobs).toHaveLength(1);
+
+    const accountRes = await api("/api/account");
+    expect(accountRes.status).toBe(200);
+    const accountData = (await accountRes.json()) as Record<string, unknown>;
+    expect(accountData).toMatchObject({ hasToken: true, account: ACCOUNT });
+    expect("token" in accountData).toBe(false);
+    expect(JSON.stringify(accountData)).not.toContain(site.state.token);
+
+    const postCallback = await api("/api/account/callback", { method: "POST", token: null, body: {} });
+    expect(postCallback.status).toBe(401);
+  });
+
+  it("validates callback state, handles access_denied and caps pending logins", async () => {
+    const site = await openMockWebsite();
+    await startHarness({ env: { JOB_AGENT_SITE_URL: site.baseUrl } });
+    const base = started!.url.split("/?")[0];
+
+    const invalid = await fetch(`${base}/api/account/callback?code=x&state=unknown`, { redirect: "manual" });
+    expect(invalid.status).toBe(302);
+    const invalidLocation = invalid.headers.get("location")!;
+    expect(invalidLocation).not.toContain(site.state.token);
+    const invalidUrl = new URL(invalidLocation, base);
+    expect(invalidUrl.searchParams.get("account")).toBe("error");
+    expect(invalidUrl.searchParams.get("message")).toBeTruthy();
+
+    const denied = await beginWebsiteLogin(site);
+    const deniedRes = await fetch(
+      `${base}/api/account/callback?error=access_denied&state=${encodeURIComponent(denied.state)}`,
+      { redirect: "manual" },
+    );
+    expect(deniedRes.status).toBe(302);
+    expect(deniedRes.headers.get("location")).toBe("/?account=denied");
+
+    const missingCode = await beginWebsiteLogin(site);
+    const missingRes = await fetch(
+      `${base}/api/account/callback?state=${encodeURIComponent(missingCode.state)}`,
+      { redirect: "manual" },
+    );
+    expect(missingRes.status).toBe(302);
+    expect(new URL(missingRes.headers.get("location")!, base).searchParams.get("account")).toBe("error");
+
+    const expired = await beginWebsiteLogin(site);
+    const expiredPending = started!.app.pendingLogins.get(expired.state)!;
+    expiredPending.createdAt = Date.now() - 11 * 60_000;
+    const expiredRes = await fetch(
+      `${base}/api/account/callback?code=${encodeURIComponent(site.state.expectedCode)}&state=${encodeURIComponent(expired.state)}`,
+      { redirect: "manual" },
+    );
+    expect(expiredRes.status).toBe(302);
+    expect(new URL(expiredRes.headers.get("location")!, base).searchParams.get("account")).toBe("error");
+    expect(started!.app.context().secrets.get(SITE_TOKEN_SECRET)).toBeNull();
+
+    const states: string[] = [];
+    for (let index = 0; index < 6; index += 1) {
+      states.push((await beginWebsiteLogin(site)).state);
+    }
+    expect(started!.app.pendingLogins.size).toBe(5);
+    expect(started!.app.pendingLogins.has(states[0]!)).toBe(false);
+    expect(started!.app.pendingLogins.has(states[5]!)).toBe(true);
+  });
+
+  it("keeps the stored token and reports sync=failed when the initial sync fails", async () => {
+    const site = await openMockWebsite();
+    site.state.failSync = true;
+    const server = await startHarness({ env: { JOB_AGENT_SITE_URL: site.baseUrl } });
+    const location = await completeWebsiteLogin(site);
+    expect(location).toBe(`/?token=${TOKEN}&account=connected&sync=failed`);
+    expect(server.app.context().secrets.get(SITE_TOKEN_SECRET)).toBe(site.state.token);
+    expect(readSnapshot(server.app.context().config.syncDir)).toBeNull();
+
+    site.state.failSync = false;
+    site.state.syncedAt = new Date(Date.now() + 1000).toISOString();
+    const syncRes = await api("/api/account/sync", { method: "POST", body: {} });
+    expect(syncRes.status).toBe(200);
+    const summary = (await syncRes.json()) as {
+      syncedAt: string;
+      account: typeof ACCOUNT;
+      jobCount: number;
+      warnings: string[];
+    };
+    expect(summary).toMatchObject({
+      syncedAt: site.state.syncedAt,
+      account: ACCOUNT,
+      jobCount: 1,
+      warnings: [],
+    });
+    expect(readSnapshot(server.app.context().config.syncDir)?.syncedAt).toBe(site.state.syncedAt);
+  });
+
+  it("syncs the snapshot on demand and logs out clearing token and cache", async () => {
+    const site = await openMockWebsite();
+    const server = await startHarness({ env: { JOB_AGENT_SITE_URL: site.baseUrl } });
+    expect(await completeWebsiteLogin(site)).toBe(`/?token=${TOKEN}&account=connected`);
+    const syncDir = server.app.context().config.syncDir;
+
+    site.state.syncedAt = new Date(Date.now() + 1000).toISOString();
+    site.state.jobs = [makeJob({ id: "job-ui-1" }), makeJob({ id: "job-ui-2" })];
+    const syncRes = await api("/api/account/sync", { method: "POST", body: {} });
+    expect(syncRes.status).toBe(200);
+    const summary = (await syncRes.json()) as { syncedAt: string; jobCount: number };
+    expect(summary.syncedAt).toBe(site.state.syncedAt);
+    expect(summary.jobCount).toBe(2);
+    const snapshot = readSnapshot(syncDir);
+    expect(snapshot?.syncedAt).toBe(site.state.syncedAt);
+    expect(snapshot?.jobs.map((job) => job.id)).toEqual(["job-ui-1", "job-ui-2"]);
+
+    const logout = await api("/api/account/logout", { method: "POST", body: {} });
+    expect(logout.status).toBe(200);
+    expect(await logout.json()).toEqual({ ok: true });
+    expect(site.state.revokedTokens).toEqual([`Bearer ${site.state.token}`]);
+    expect(server.app.context().secrets.get(SITE_TOKEN_SECRET)).toBeNull();
+    expect(fs.existsSync(server.app.context().config.syncDir)).toBe(false);
+    const status = await api("/api/account");
+    expect(status.status).toBe(200);
+    const statusData = (await status.json()) as { hasToken: boolean };
+    expect(statusData.hasToken).toBe(false);
+  });
+
+  it("refreshes a stale account on overview without failing the overview", async () => {
+    const site = await openMockWebsite();
+    const server = await startHarness({ env: { JOB_AGENT_SITE_URL: site.baseUrl } });
+    expect(await completeWebsiteLogin(site)).toBe(`/?token=${TOKEN}&account=connected`);
+    const ctx = server.app.context();
+    const snapshot = readSnapshot(ctx.config.syncDir)!;
+    writeSnapshot(ctx.config.syncDir, { ...snapshot, syncedAt: "2020-01-01T00:00:00.000Z" });
+
+    site.state.failSync = true;
+    const warned = await api("/api/overview");
+    expect(warned.status).toBe(200);
+    const warnedData = (await warned.json()) as {
+      account: { account: typeof ACCOUNT; stale: boolean; syncWarning?: string; error: string | null };
+    };
+    expect(warnedData.account.account).toEqual(ACCOUNT);
+    expect(warnedData.account.stale).toBe(true);
+    expect(warnedData.account.syncWarning).toContain("dữ liệu đồng bộ cũ");
+    expect(warnedData.account.error).toBeNull();
+
+    site.state.failSync = false;
+    site.state.syncedAt = new Date().toISOString();
+    const refreshed = await api("/api/overview");
+    expect(refreshed.status).toBe(200);
+    const refreshedData = (await refreshed.json()) as {
+      account: { stale: boolean; syncedAt: string; syncWarning?: string };
+    };
+    expect(refreshedData.account.stale).toBe(false);
+    expect(refreshedData.account.syncedAt).toBe(site.state.syncedAt);
+    expect(refreshedData.account.syncWarning).toBeUndefined();
+    expect(readSnapshot(ctx.config.syncDir)?.syncedAt).toBe(site.state.syncedAt);
+
+    fs.rmSync(ctx.config.syncDir, { recursive: true, force: true });
+    site.state.failSync = true;
+    const failed = await api("/api/overview");
+    expect(failed.status).toBe(200);
+    const failedData = (await failed.json()) as { account: { hasToken: boolean; error: string | null } };
+    expect(failedData.account.hasToken).toBe(true);
+    expect(failedData.account.error).toContain("Website trả lỗi 500");
   });
 });
