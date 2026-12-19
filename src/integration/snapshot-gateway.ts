@@ -1,0 +1,35 @@
+import { ConfigError, NotFoundError } from "../errors";
+import type { CandidateProfile, JobPosting, JobQuery } from "../types";
+import { readSnapshot } from "./sync-store";
+import type { PlatformGateway } from "./gateway";
+
+export class SnapshotGateway implements PlatformGateway {
+  constructor(private readonly syncDir: string) {}
+  private load() {
+    const snapshot = readSnapshot(this.syncDir);
+    if (!snapshot) throw new ConfigError("Chưa có dữ liệu đồng bộ từ website. Chạy `job-agent account login` hoặc đăng nhập trong giao diện.");
+    return snapshot;
+  }
+  async listJobs(query: JobQuery = {}): Promise<JobPosting[]> {
+    const snapshot = this.load();
+    const limit = Math.min(200, Math.max(1, Math.floor(query.limit ?? 30)));
+    const q = query.query?.trim().toLowerCase() ?? "";
+    const loc = query.location?.trim().toLowerCase() ?? "";
+    const source = query.source?.trim() ?? "";
+    return snapshot.jobs
+      .filter((job) => !source || job.source === source)
+      .filter((job) => !loc || (job.location ?? "").toLowerCase().includes(loc))
+      .filter((job) => !q || job.title.toLowerCase().includes(q) || job.company.toLowerCase().includes(q))
+      .slice(0, limit);
+  }
+  async getJob(listingId: string): Promise<JobPosting | null> {
+    const snapshot = this.load();
+    return snapshot.jobs.find((job) => job.id === listingId || job.listingId === listingId) ?? null;
+  }
+  async getCandidateProfile(): Promise<CandidateProfile> {
+    const profile = this.load().profile;
+    if (!profile) throw new NotFoundError("Tài khoản chưa có hồ sơ trên website.");
+    return profile;
+  }
+  async close(): Promise<void> {}
+}

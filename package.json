@@ -1,0 +1,30 @@
+{
+  "name": "personal-job-agent",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Personal AI Job Application Tool — reuses project data read-only and Firefox (Playwright) for assisted/auto form filling.",
+  "bin": {
+    "job-agent": "./bin/job-agent.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "cli": "tsx --tsconfig tsconfig.json src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config vitest.config.ts",
+    "ui": "tsx --tsconfig tsconfig.json src/cli.ts ui",
+    "install-desktop": "node bin/install-desktop.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.2",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.0.15"
+  }
+}
