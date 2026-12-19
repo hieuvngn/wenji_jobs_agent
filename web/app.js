@@ -14,7 +14,9 @@
       } catch {
         // storage may be disabled
       }
-      window.history.replaceState({}, "", window.location.pathname);
+      params.delete("token");
+      const remaining = params.toString();
+      window.history.replaceState({}, "", window.location.pathname + (remaining ? `?${remaining}` : ""));
     } else {
       try {
         TOKEN = window.sessionStorage.getItem(TOKEN_KEY);
@@ -360,7 +362,7 @@
             <div class="who">
               <div class="avatar" id="sidebar-avatar">?</div>
               <div class="who-text">
-                <strong id="sidebar-owner">Chưa cấu hình</strong>
+                <strong id="sidebar-account">Chưa kết nối</strong>
                 <span id="sidebar-role">Tài khoản cá nhân</span>
               </div>
             </div>
@@ -401,13 +403,14 @@
 
     const overview = state.overview;
     const profile = overview?.profile;
-    const ownerName = profile?.name || overview?.account?.account?.email || "Chưa cấu hình";
-    const ownerEl = document.getElementById("sidebar-owner");
-    if (ownerEl) ownerEl.textContent = ownerName;
+    const account = overview?.account?.account;
+    const accountName = profile?.name || account?.name || account?.email || "Chưa kết nối";
+    const accountEl = document.getElementById("sidebar-account");
+    if (accountEl) accountEl.textContent = accountName;
     const roleEl = document.getElementById("sidebar-role");
-    if (roleEl) roleEl.textContent = profile?.targetRole || (overview?.account?.account ? "Đã kết nối hồ sơ" : "Vào Cài đặt để kết nối");
+    if (roleEl) roleEl.textContent = profile?.targetRole || (overview?.account?.hasToken ? "Đã kết nối website" : "Vào Cài đặt để kết nối");
     const avatar = document.getElementById("sidebar-avatar");
-    if (avatar) avatar.textContent = (ownerName || "?").trim().charAt(0).toUpperCase();
+    if (avatar) avatar.textContent = (accountName || "?").trim().charAt(0).toUpperCase();
 
     const actions = document.getElementById("topbar-actions");
     if (!actions || !overview) return;
@@ -442,7 +445,10 @@
     const rate = overview.rate || {};
     const recent = (state.queue.data?.applications || []).slice(0, 5);
     const checks = overview.doctor?.checks || [];
-    const name = profile?.name || overview?.account?.account?.email || "bạn";
+    const name = profile?.name || overview.account?.account?.name || overview.account?.account?.email || "Chưa kết nối";
+    const account = overview.account?.account;
+    const connected = Boolean(overview.account?.hasToken);
+    const greetingName = profile?.name || account?.name || account?.email || "Chưa kết nối";
     const rateText = rate.allowed
       ? `${rate.usedLastDay || 0}/${rate.maxPerDay || "?"} hôm nay · ${rate.usedLastHour || 0}/${rate.maxPerHour || "?"} giờ qua`
       : `Đã chạm giới hạn · mở lại ${fmtDate(rate.resetAt)}`;
@@ -451,14 +457,15 @@
         <section class="hero">
           <div>
             <div class="hero-eyebrow">${icon("sparkles")} Personal AI Job Application Tool</div>
-            <h2>${profile ? `Chào ${esc(name)}, bắt đầu tìm việc thôi.` : "Kết nối hồ sơ của bạn để bắt đầu"}</h2>
+            <h2>${profile ? `Chào ${esc(name)}, bắt đầu tìm việc thôi.` : connected ? `Chào ${esc(greetingName)}, hồ sơ của bạn chưa sẵn sàng.` : "Kết nối tài khoản website để bắt đầu"}</h2>
             <p>${
               profile
                 ? `Mục tiêu: <strong>${esc(profile.targetRole || "chưa đặt")}</strong> · ${esc(profile.targetLocation || "chưa đặt địa điểm")} · ${profile.skills ? `${profile.skills.confirmed}/${profile.skills.total} kỹ năng đã xác nhận` : ""}. Công cụ điền form trên Firefox hiển thị và luôn dừng lại để bạn xác nhận trước khi gửi.`
                 : esc(overview.profileError || "Vào Cài đặt để đăng nhập website và đồng bộ dữ liệu.")
             }</p>
             <div class="hero-actions">
-              <button type="button" class="btn btn-primary" data-action="navigate" data-view="jobs">${icon("search")} Tìm việc làm</button>
+              ${!connected ? `<button type="button" class="btn btn-primary" data-action="navigate" data-view="settings">${icon("login")} Kết nối tài khoản website</button>` : ""}
+              <button type="button" class="btn ${connected ? "btn-primary" : ""}" data-action="navigate" data-view="jobs">${icon("search")} Tìm việc làm</button>
               <button type="button" class="btn" data-action="navigate" data-view="jobs" data-jobs-tab="recommend">${icon("sparkles")} AI gợi ý</button>
               <button type="button" class="btn" data-action="navigate" data-view="queue">${icon("queue")} Hàng đợi ứng tuyển</button>
             </div>
@@ -1275,6 +1282,38 @@
     }
   }
 
+  function renderAccountSection(settings, overview) {
+    const acc = (overview && overview.account) || settings.account || {};
+    const account = acc.account;
+    const site = settings.site || {};
+    if (!acc.hasToken) {
+      return `<section class="card settings-section">
+        <h2>Tài khoản website</h2>
+        <p class="section-desc">Đăng nhập bằng Google trên website để đồng bộ tin tuyển dụng, CV và hồ sơ cá nhân.</p>
+        <form id="account-site-form" class="inline-controls">
+          <div class="field span-2"><label for="cfg-site-url">Địa chỉ website</label>
+            <input id="cfg-site-url" name="siteUrl" class="input" type="url" placeholder="http://localhost:3000" value="${esc(site.siteUrl || "")}" required /></div>
+          <button type="submit" class="btn">Lưu địa chỉ</button>
+          <button type="button" class="btn btn-primary" data-action="account-login">${icon("login")} Đăng nhập với Google (website)</button>
+        </form>
+        ${acc.syncWarning || acc.error ? `<div class="notice mt-8">${esc(acc.syncWarning || acc.error)}</div>` : ""}
+      </section>`;
+    }
+    return `<section class="card settings-section">
+      <h2>Tài khoản website</h2>
+      <table class="kv-table">
+        <tr><td>Tài khoản</td><td>${esc(account?.name || "—")} &lt;${esc(account?.email || account?.id || "—")}&gt;</td></tr>
+        <tr><td>Website</td><td class="mono">${esc(acc.siteUrl || site.siteUrl || "")}</td></tr>
+        <tr><td>Đồng bộ gần nhất</td><td>${esc(acc.syncedAt ? fmtDate(acc.syncedAt) : "chưa đồng bộ")} · ${esc(String(acc.jobCount ?? 0))} tin${acc.stale ? " · <strong>cần đồng bộ lại</strong>" : ""}</td></tr>
+      </table>
+      <div class="row-wrap mt-12">
+        <button type="button" class="btn btn-primary" data-action="account-sync">${icon("refresh")} Đồng bộ ngay</button>
+        <button type="button" class="btn" data-action="account-logout">Đăng xuất</button>
+      </div>
+      ${acc.syncWarning || acc.error ? `<div class="notice mt-8">${esc(acc.syncWarning || acc.error)}</div>` : ""}
+    </section>`;
+  }
+
   function renderSettingsView() {
     if (state.settingsError) {
       return `<div class="notice danger">Không tải được cài đặt: ${esc(state.settingsError)} <button type="button" class="btn btn-sm" data-action="refresh">Thử lại</button></div>`;
@@ -1305,17 +1344,14 @@
     const savedAnswers = Object.entries(answers.saved || {});
     const derivedAnswers = Object.entries(answers.derived || {});
     const lastAtt = state.lastCvAttachment;
+    const accountSection = renderAccountSection(settings, overview);
 
     const configForm = `
       <section class="card settings-section">
-        <h2>Tài khoản &amp; giới hạn</h2>
+        <h2>Cấu hình &amp; giới hạn</h2>
         <p class="section-desc">Các giá trị này được lưu trong <span class="mono">${esc(settings.configPath || "config.json")}</span>. Biến môi trường <span class="mono">JOB_AGENT_*</span> có thể ghi đè khi chạy.</p>
         <form id="settings-config-form" class="stack">
           <div class="form-grid">
-            <div class="field">
-              <label for="cfg-site-url">Website URL</label>
-              <input id="cfg-site-url" name="siteUrl" class="input" type="url" placeholder="https://jobs.example.com" value="${esc(site.fileSiteUrl || site.siteUrl || "")}" />
-            </div>
             <div class="field">
               <label for="cfg-sync-ttl">Sync TTL (phút)</label>
               <input id="cfg-sync-ttl" name="syncTtlMinutes" class="input" type="number" min="1" max="1440" value="${esc(String(site.syncTtlMinutes ?? 15))}" />
@@ -1505,10 +1541,11 @@
         </form>
       </section>`;
 
+    const accountEmail = settings.account?.account?.email || settings.account?.account?.id || "—";
     const profileSummary = profile
       ? `<div class="card settings-section"><h2>Hồ sơ hiện tại</h2><p class="section-desc">Dữ liệu đọc từ tài khoản Wenji jobs (chỉ đọc).</p>
           <table class="kv-table">
-            <tr><td>Ứng viên</td><td>${esc(profile.name || "—")} &lt;${esc(profile.email || profile.ownerUserId || "—")}&gt;</td></tr>
+            <tr><td>Ứng viên</td><td>${esc(profile.name || "—")} &lt;${esc(profile.email || accountEmail)}&gt;</td></tr>
             <tr><td>Mục tiêu</td><td>${esc(profile.targetRole || "chưa đặt")} · ${esc(profile.targetLocation || "chưa đặt địa điểm")} · ${esc(profile.desiredSalary || "chưa đặt lương")}</td></tr>
             <tr><td>Kỹ năng</td><td>${profile.skills ? `${profile.skills.confirmed}/${profile.skills.total} đã xác nhận` : "—"}</td></tr>
             <tr><td>CV</td><td>${esc(profile.cvSummary || "—")}</td></tr>
@@ -1516,10 +1553,11 @@
             <tr><td>Thư mục tool</td><td class="mono">${esc(settings.homeDir || "")}</td></tr>
           </table>
         </div>`
-      : `<div class="card settings-section"><h2>Hồ sơ hiện tại</h2><p class="section-desc">Chưa đọc được hồ sơ. Kiểm tra kết nối website hoặc đăng nhập lại.</p></div>`;
+      : `<div class="card settings-section"><h2>Hồ sơ hiện tại</h2><p class="section-desc">Đăng nhập website và đồng bộ để xem hồ sơ.</p></div>`;
 
     return `
       <div class="stack">
+        ${accountSection}
         ${profileSummary}
         ${configForm}
         ${llmKeyForm}
@@ -2009,6 +2047,39 @@
         }
         return;
       }
+      case "account-login": {
+        await guarded(el, async () => {
+          const result = await apiFetch("/api/account/login/start", { method: "POST", body: {} });
+          if (!result?.authorizeUrl) {
+            showToast("Không tạo được liên kết đăng nhập website.", "error");
+            return;
+          }
+          showToast("Đã mở trang đăng nhập Google trên trình duyệt. Hoàn tất đăng nhập rồi quay lại đây.", "success");
+        });
+        return;
+      }
+      case "account-sync": {
+        await guarded(el, async () => {
+          const result = await apiFetch("/api/account/sync", { method: "POST", body: {} });
+          const count = Number(result?.jobCount ?? 0);
+          const warnings = Array.isArray(result?.warnings) ? result.warnings.filter(Boolean) : [];
+          await refreshLocal({ settings: true });
+          showToast(
+            `Đã đồng bộ ${count} tin tuyển dụng.${warnings.length ? ` ${warnings[0]}` : ""}`,
+            warnings.length ? "warn" : "success",
+          );
+        });
+        return;
+      }
+      case "account-logout": {
+        if (!window.confirm("Đăng xuất và xoá dữ liệu đồng bộ cục bộ?")) return;
+        await guarded(el, async () => {
+          await apiFetch("/api/account/logout", { method: "POST", body: {} });
+          await refreshLocal({ settings: true });
+          showToast("Đã đăng xuất và xoá dữ liệu đồng bộ cục bộ.", "success");
+        });
+        return;
+      }
       case "llm-key-clear": {
         await guarded(el, async () => {
           await apiFetch("/api/settings/llm-key", { method: "POST", body: { apiKey: "" } });
@@ -2103,10 +2174,25 @@
       }
       return;
     }
+    if (form.id === "account-site-form") {
+      const values = Object.fromEntries(new FormData(form).entries());
+      const siteUrl = String(values.siteUrl ?? "").trim();
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      try {
+        await apiFetch("/api/settings/config", { method: "POST", body: { siteUrl } });
+        await refreshLocal({ settings: true });
+        showToast("Đã lưu địa chỉ website.", "success");
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        if (submit) submit.disabled = false;
+      }
+      return;
+    }
     if (form.id === "settings-config-form") {
       const values = Object.fromEntries(new FormData(form).entries());
       const body = {
-        siteUrl: String(values.siteUrl ?? ""),
         syncTtlMinutes: Number(values.syncTtlMinutes),
         maxApplicationsPerHour: Number(values.maxApplicationsPerHour),
         maxApplicationsPerDay: Number(values.maxApplicationsPerDay),
@@ -2266,8 +2352,14 @@
       const withJobs = refreshIncludeJobs;
       refreshIncludeJobs = false;
       refreshTimer = null;
-      await Promise.allSettled([loadOverview(), loadQueue(), withJobs ? loadJobs() : Promise.resolve()]);
-      if (["dashboard", "queue", "firefox", "jobs"].includes(state.view)) renderView();
+      const withSettings = state.view === "settings";
+      await Promise.allSettled([
+        loadOverview(),
+        loadQueue(),
+        withJobs ? loadJobs() : Promise.resolve(),
+        withSettings ? loadSettings() : Promise.resolve(),
+      ]);
+      if (["dashboard", "queue", "firefox", "jobs", "settings"].includes(state.view)) renderView();
       else updateShell();
     }, 180);
   }
@@ -2463,6 +2555,34 @@
   // Boot
   // ---------------------------------------------------------------------------
 
+  function consumeAccountCallbackNotice() {
+    const params = new URLSearchParams(window.location.search);
+    const account = params.get("account");
+    if (!account) return;
+    const message = params.get("message");
+    const sync = params.get("sync");
+    params.delete("account");
+    params.delete("message");
+    params.delete("sync");
+    const remaining = params.toString();
+    window.history.replaceState(
+      {},
+      "",
+      window.location.pathname + (remaining ? `?${remaining}` : "") + window.location.hash,
+    );
+    if (account === "connected") {
+      if (sync === "failed") {
+        showToast("Đã kết nối tài khoản website nhưng đồng bộ dữ liệu thất bại. Hãy bấm Đồng bộ ngay để thử lại.", "warn");
+      } else {
+        showToast("Đã kết nối tài khoản website và đồng bộ dữ liệu.", "success");
+      }
+    } else if (account === "denied") {
+      showToast("Bạn đã từ chối quyền đăng nhập Google trên website.", "warn");
+    } else if (account === "error") {
+      showToast(message || "Đăng nhập website thất bại.", "error");
+    }
+  }
+
   async function boot() {
     try {
       await loadOverview();
@@ -2475,6 +2595,7 @@
     await Promise.allSettled([loadQueue(), loadSettings()]);
     renderShell();
     renderView();
+    consumeAccountCallbackNotice();
     connectEvents();
     // Keep background data fresh when opened for a long session.
     window.setInterval(() => {
