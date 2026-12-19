@@ -4,6 +4,7 @@ import { ConfigError, NotFoundError } from "../src/errors";
 import type { PlatformGateway } from "../src/integration/gateway";
 import { SnapshotGateway } from "../src/integration/snapshot-gateway";
 import { snapshotPath, writeSnapshot } from "../src/integration/sync-store";
+import { loadLocalProfile, localProfilePath, saveLocalProfileFile } from "../src/store/local-profile";
 import type { SyncSnapshot } from "../src/types";
 import { makeJob, makeProfile, makeTempDir } from "./helpers";
 
@@ -129,6 +130,33 @@ describe("SnapshotGateway", () => {
     const profile = makeProfile();
     const gateway = gatewayWithSnapshot(makeSnapshot({ profile }));
     expect(await gateway.getCandidateProfile()).toEqual(profile);
+  });
+
+  it("merges local profile overrides without changing the synced snapshot", async () => {
+    const syncDir = makeTempDir();
+    writeSnapshot(syncDir, makeSnapshot({ profile: makeProfile() }));
+    const homeDir = makeTempDir();
+    const localPath = localProfilePath(homeDir);
+    saveLocalProfileFile(localPath, {
+      name: "Tên Trên Máy",
+      email: "local@example.com",
+      targetRole: "Backend Developer",
+      targetLocation: "Remote",
+      desiredSalary: "35 triệu",
+    });
+
+    const gateway = new SnapshotGateway(syncDir, localPath);
+    const profile = await gateway.getCandidateProfile();
+    expect(profile.name).toBe("Tên Trên Máy");
+    expect(profile.email).toBe("local@example.com");
+    expect(profile.targetRole).toBe("Backend Developer");
+    expect(profile.targetLocation).toBe("Remote");
+    expect(profile.desiredSalary).toBe("35 triệu");
+    expect(profile.skills).toEqual(makeProfile().skills);
+    expect(loadLocalProfile(localPath).name).toBe("Tên Trên Máy");
+
+    const rawSnapshot = JSON.parse(fs.readFileSync(snapshotPath(syncDir), "utf8")) as SyncSnapshot;
+    expect(rawSnapshot.profile?.name).toBe("Nguyễn Văn A");
   });
 
   it("closes without error", async () => {

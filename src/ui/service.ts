@@ -23,6 +23,13 @@ import {
 } from "../config";
 import { deriveProfileAnswers, loadAnswers, setAnswer, unsetAnswer } from "../integration/answers";
 import { getAccountStatus } from "../integration/website-sync";
+import {
+  loadLocalProfile,
+  localProfileAnswerOverrides,
+  localProfilePath,
+  resetLocalProfileFile,
+  saveLocalProfileFile,
+} from "../store/local-profile";
 import { jobRefFor } from "../store/state-store";
 import type {
   ApplicationRecord,
@@ -113,7 +120,23 @@ export async function getProfileSummary(ctx: CliContext) {
         ? `CV base v${cvBase.version ?? "?"} (${cvBase.kind ?? "?"}, ${cvBase.language ?? "?"}; ${cvBase.contentChars ?? 0} chars)`
         : "none";
   }
+  if (result.data) {
+    const overrides = loadLocalProfile(localProfilePath(ctx.config.homeDir));
+    for (const field of ["name", "email", "targetRole", "targetLocation", "desiredSalary"] as const) {
+      if (overrides[field] !== undefined) result.data[field] = overrides[field];
+    }
+  }
   return result.data;
+}
+
+export function saveLocalProfile(ctx: CliContext, input: Record<string, unknown>) {
+  const overrides = saveLocalProfileFile(localProfilePath(ctx.config.homeDir), input);
+  return { ok: true, profileLocal: { overrides, count: Object.keys(overrides).length } };
+}
+
+export function resetLocalProfile(ctx: CliContext) {
+  resetLocalProfileFile(localProfilePath(ctx.config.homeDir));
+  return { ok: true, profileLocal: { overrides: {}, count: 0 } };
 }
 
 export async function getCandidateProfile(ctx: CliContext): Promise<CandidateProfile> {
@@ -408,10 +431,12 @@ export function cvSummary(profile: CandidateProfile | null): string {
 export function getSettings(ctx: CliContext, profile: CandidateProfile | null) {
   const fileConfig = readConfigFile(ctx.config.homeDir);
   const savedAnswers = loadAnswers(ctx.config.answersPath);
-  const derived = profile ? deriveProfileAnswers(profile) : {};
+  const localProfile = loadLocalProfile(localProfilePath(ctx.config.homeDir));
+  const derived = profile ? deriveProfileAnswers(profile, localProfileAnswerOverrides(localProfile)) : {};
   return {
     homeDir: ctx.config.homeDir,
     configPath: path.join(ctx.config.homeDir, "config.json"),
+    profileLocal: { overrides: localProfile, count: Object.keys(localProfile).length },
     account: getAccountStatus({ config: ctx.config, secrets: ctx.secrets }),
     site: {
       siteUrl: ctx.config.siteUrl,

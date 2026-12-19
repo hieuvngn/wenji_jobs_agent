@@ -6,11 +6,18 @@ import path from "node:path";
 import { ZodError } from "zod";
 import { adapterById, adapterForJob, listAdapters, loginUrlFor, resolveApplyUrl } from "../adapters/registry";
 import { FirefoxBrowser } from "../browser/session";
+import {
+  detectLoginCookies,
+  loadBrowserLoginStatus,
+  markPlatformLoggedIn,
+  type BrowserLoginRecord,
+} from "../browser/login-status";
 import { createCliContext, requireGateway, type CliContext } from "../commands/common";
 import { packageRoot, type ConfigOverrides } from "../config";
 import { runApplications, type ApplicationRunDeps, type ApplicationRunEvent } from "../engine/application-runner";
 import { AgentError, CancelledError, ConfigError, MissingCvError, NotFoundError, RateLimitError } from "../errors";
 import { deleteSyncCache } from "../integration/sync-store";
+import { applyLocalProfile, loadLocalProfile, localProfilePath } from "../store/local-profile";
 import {
   SITE_TOKEN_SECRET,
   buildConnectUrl,
@@ -112,6 +119,8 @@ type ManualBrowserInfo = {
   url: string;
   title: string;
   openedAt: string;
+  loginDetected?: boolean;
+  loggedInAt?: string;
 };
 
 type PendingLogin = {
@@ -592,7 +601,7 @@ class RunManager {
 export interface UiHost {
   context(): CliContext;
   emit(type: UiEvent["type"], data: unknown): void;
-  closeManualBrowser(): Promise<void>;
+  closeManualBrowser(): Promise<BrowserLoginRecord | null>;
   runnerDeps?: ApplicationRunDeps;
 }
 
@@ -605,6 +614,7 @@ export class UiApp implements UiHost {
   private readonly runManager: RunManager;
   private manualBrowser: FirefoxBrowser | null = null;
   private manualInfo: ManualBrowserInfo | null = null;
+  private manualLoginTimer: NodeJS.Timeout | null = null;
   private readonly webDir: string;
   private readonly contextFactory?: UiServerOptions["contextFactory"];
   port = 0;
@@ -664,19 +674,77 @@ export class UiApp implements UiHost {
 
   private async loadProfileOrNull() {
     try {
-      return await service.getCandidateProfile(this.ctx);
+      const profile = await service.getCandidateProfile(this.ctx);
+      const overrides = loadLocalProfile(localProfilePath(this.ctx.config.homeDir));
+      return Object.keys(overrides).length > 0 ? applyLocalProfile(profile, overrides) : profile;
     } catch {
       return null;
     }
   }
 
-  async closeManualBrowser(): Promise<void> {
+  private stopManualLoginWatch(): void {
+    if (this.manualLoginTimer) {
+      clearInterval(this.manualLoginTimer);
+      this.manualLoginTimer = null;
+    }
+  }
+
+  private watchManualLogin(browser: FirefoxBrowser): void {
+    this.stopManualLoginWatch();
+    const check = () => {
+      void this.checkManualLoginSuccess().catch(() => undefined);
+    };
+    const attach = (page: { on: (event: "load", listener: () => void) => unknown }) => {
+      try {
+        page.on("load", check);
+      } catch {
+        // page already closed
+      }
+    };
+    for (const page of browser.context.pages()) attach(page);
+    browser.context.on("page", attach);
+    this.manualLoginTimer = setInterval(check, 1500);
+    this.manualLoginTimer.unref?.();
+  }
+
+  private async checkManualLoginSuccess(): Promise<BrowserLoginRecord | null> {
     const browser = this.manualBrowser;
+    const info = this.manualInfo;
+    if (!browser || !info || info.mode !== "login" || !info.platform) return null;
+    const adapter = adapterById(info.platform);
+    if (!adapter) return null;
+    if (info.loginDetected && info.loggedInAt) {
+      return loadBrowserLoginStatus(this.ctx.config.homeDir)[adapter.id] ?? null;
+    }
+    let cookies: Array<{ name: string; domain: string; value: string }>;
+    try {
+      cookies = await browser.context.cookies();
+    } catch {
+      return null;
+    }
+    if (this.manualBrowser !== browser || this.manualInfo !== info) return null;
+    const names = detectLoginCookies(adapter, cookies);
+    if (names.length === 0) return null;
+    const record = markPlatformLoggedIn(this.ctx.config.homeDir, adapter.id, adapter.label, names);
+    this.manualInfo = { ...info, loginDetected: true, loggedInAt: record.loggedInAt };
+    this.stopManualLoginWatch();
+    this.emit("browser", this.getManualBrowserInfo());
+    return record;
+  }
+
+  async closeManualBrowser(): Promise<BrowserLoginRecord | null> {
+    const browser = this.manualBrowser;
+    let login: BrowserLoginRecord | null = null;
+    if (browser && this.manualInfo?.mode === "login") {
+      login = await this.checkManualLoginSuccess().catch(() => null);
+    }
+    this.stopManualLoginWatch();
     this.manualBrowser = null;
     const hadInfo = Boolean(this.manualInfo);
     this.manualInfo = null;
     if (hadInfo) this.emit("browser", null);
     await browser?.close().catch(() => undefined);
+    return login;
   }
 
   private async openManualBrowser(
@@ -705,14 +773,20 @@ export class UiApp implements UiHost {
       this.manualInfo = info;
       browser.context.on("close", () => {
         if (this.manualBrowser === browser) {
+          this.stopManualLoginWatch();
           this.manualBrowser = null;
           this.manualInfo = null;
           this.emit("browser", null);
         }
       });
-      this.emit("browser", info);
-      return info;
+      if (mode === "login" && platform) {
+        this.watchManualLogin(browser);
+        await this.checkManualLoginSuccess().catch(() => null);
+      }
+      this.emit("browser", this.getManualBrowserInfo());
+      return this.getManualBrowserInfo() ?? info;
     } catch (error) {
+      this.stopManualLoginWatch();
       await browser.close().catch(() => undefined);
       throw error;
     }
@@ -809,6 +883,7 @@ export class UiApp implements UiHost {
       cvFiles: service.listCvFiles(ctx.config.cvDir),
       run: this.runManager.snapshot(),
       browser: this.getManualBrowserInfo(),
+      browserLogins: loadBrowserLoginStatus(ctx.config.homeDir),
     };
   }
 
@@ -1206,7 +1281,8 @@ export class UiApp implements UiHost {
     if (pathname === "/api/browser/login") {
       if (typeof body.platform !== "string" || !body.platform.trim()) throw new ConfigError("platform is required.");
       const info = await this.openManualLogin(body.platform.trim());
-      sendJson(res, 200, { browser: info });
+      const login = info.platform ? (loadBrowserLoginStatus(this.ctx.config.homeDir)[info.platform] ?? null) : null;
+      sendJson(res, 200, { browser: info, login });
       return;
     }
     if (pathname === "/api/browser/open") {
@@ -1216,12 +1292,20 @@ export class UiApp implements UiHost {
       return;
     }
     if (pathname === "/api/browser/close") {
-      await this.closeManualBrowser();
-      sendJson(res, 200, { browser: null });
+      const login = await this.closeManualBrowser();
+      sendJson(res, 200, { browser: null, login });
       return;
     }
     if (pathname === "/api/settings/config") {
       sendJson(res, 200, await this.handleSettingsConfig(body));
+      return;
+    }
+    if (pathname === "/api/profile/local") {
+      sendJson(res, 200, service.saveLocalProfile(this.ctx, body));
+      return;
+    }
+    if (pathname === "/api/profile/local/reset") {
+      sendJson(res, 200, service.resetLocalProfile(this.ctx));
       return;
     }
     if (pathname === "/api/account/login/start") {

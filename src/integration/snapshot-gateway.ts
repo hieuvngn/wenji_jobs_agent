@@ -2,12 +2,16 @@ import { ConfigError, NotFoundError } from "../errors";
 import type { CandidateProfile, JobPosting, JobQuery, SyncSnapshot } from "../types";
 import { readSnapshot } from "./sync-store";
 import type { PlatformGateway } from "./gateway";
+import { applyLocalProfile, loadLocalProfile } from "../store/local-profile";
 
 const MISSING_SNAPSHOT_MESSAGE =
   "Chưa có dữ liệu đồng bộ từ website. Chạy `job-agent account login` hoặc đăng nhập trong giao diện.";
 
 export class SnapshotGateway implements PlatformGateway {
-  constructor(private readonly syncDir: string) {}
+  constructor(
+    private readonly syncDir: string,
+    private readonly localProfileFile?: string,
+  ) {}
   private load(): SyncSnapshot {
     let snapshot: SyncSnapshot | null;
     try {
@@ -46,7 +50,9 @@ export class SnapshotGateway implements PlatformGateway {
   async getCandidateProfile(): Promise<CandidateProfile> {
     const profile = this.load().profile;
     if (!profile) throw new NotFoundError("Tài khoản chưa có hồ sơ trên website.");
-    return profile;
+    if (!this.localProfileFile) return profile;
+    const overrides = loadLocalProfile(this.localProfileFile);
+    return Object.keys(overrides).length > 0 ? applyLocalProfile(profile, overrides) : profile;
   }
   async close(): Promise<void> {}
 }

@@ -138,10 +138,10 @@ npm run install-desktop
 Giao diện gồm:
 
 - **Tổng quan**: trạng thái tài khoản/đồng bộ website (email, lần sync, số việc, banner dữ liệu cũ hoặc phiên hết hạn), LLM/Firefox/hồ sơ, số liệu hàng đợi, kiểm tra hệ thống.
-- **Việc làm & gợi ý**: tìm/lọc việc từ snapshot đã đồng bộ, xem chi tiết JD, chọn/bỏ qua, chạy AI gợi ý (deterministic hoặc LLM) và xem điểm phù hợp.
+- **Việc làm & gợi ý**: tìm/lọc việc từ snapshot đã đồng bộ, xem chi tiết JD, chọn/bỏ qua, chạy AI gợi ý (deterministic hoặc LLM) và xem điểm phù hợp; danh sách tin chia trang **20 tin/trang** kèm tổng số tin và điều hướng trang.
 - **Hàng đợi ứng tuyển**: chọn phạm vi, CV, dry-run/tự động gửi, chạy tác vụ nền có tiến trình trực tiếp, **hộp xác nhận trước khi gửi**, nút hủy tiến trình, lịch sử trạng thái và xem ảnh bằng chứng.
-- **Firefox & đăng nhập**: mở Firefox hiển thị tới trang đăng nhập từng nền tảng (17 nguồn), giữ phiên trong profile bền, đóng Firefox bằng nút khi đã đăng nhập xong. Tool không nhập mật khẩu, không vượt CAPTCHA/MFA.
-- **Cài đặt**: kết nối tài khoản website (`siteUrl`, đăng nhập Google, đồng bộ ngay, đăng xuất), giới hạn giờ/ngày, số bước form, CV (tạo PDF từ resume document hoặc upload PDF), câu trả lời ứng tuyển và secrets/redaction.
+- **Firefox & đăng nhập**: mở Firefox hiển thị tới trang đăng nhập từng nền tảng (17 nguồn), giữ phiên trong profile bền, đóng Firefox bằng nút khi đã đăng nhập xong; tool tự phát hiện phiên đăng nhập thành công và hiển thị trạng thái **Đã đăng nhập** trên từng nền tảng (lưu tại `browser-logins.json`, không lưu cookie/mật khẩu). Tool không nhập mật khẩu, không vượt CAPTCHA/MFA.
+- **Cài đặt**: kết nối tài khoản website (`siteUrl`, đăng nhập Google, đồng bộ ngay, đăng xuất), sửa **hồ sơ cơ bản** (họ tên, email, điện thoại, địa điểm, headline, website, vị trí/địa điểm/lương mong muốn) chỉ lưu trên máy tại `profile.local.json` — **không đồng bộ lên website**; giới hạn giờ/ngày, số bước form, CV (tạo PDF từ resume document hoặc upload PDF), câu trả lời ứng tuyển và secrets/redaction.
 - **LLM API key & nhà cung cấp**: chọn nhà cung cấp **OpenAI**, **Anthropic**, **Google Gemini** hoặc **Custom provider**; với Custom provider nhập Base URL và chọn định dạng **OpenAI Compatible** hoặc **Anthropic Compatible**; đổi baseUrl/model/timeout; **LLM API key lưu mã hoá AES-256-GCM**.
 
 LLM API key nhập trong giao diện được lưu trong SecretStore dưới tên `llm_api_key` và là nguồn key mặc định của tool (không lấy từ `.env` hay biến `LLM_*` của website; vẫn thấp hơn `JOB_AGENT_LLM_API_KEY` / `config.json`). Request LLM được gửi tới nhà cung cấp/Base URL đã chọn bằng giao thức tương ứng (OpenAI-compatible cho OpenAI/Google Gemini, Anthropic Messages API cho Anthropic/Anthropic Compatible). Không có key: vẫn xem việc, chọn/bỏ qua, xếp hạng kỹ năng; `apply` sẽ báo lỗi cấu hình trước khi mở Firefox.
@@ -209,6 +209,8 @@ Bỏ qua giới hạn chống gửi lại sau khi đã click: chỉ dùng `--all
 | `~/.personal-job-agent/proofs/` (0600) | Ảnh chụp bằng chứng sau khi gửi. |
 | `~/.personal-job-agent/logs/` | Trace chỉ bật khi `--dry-run` hoặc `JOB_AGENT_TRACE=1`, đã redact secret/token/cookie. |
 | `~/.personal-job-agent/answers.json` | Câu trả lời bổ sung cho form (không phải secret). |
+| `~/.personal-job-agent/profile.local.json` (0600) | Phần hồ sơ cơ bản người dùng tự sửa trên máy (họ tên, email, điện thoại, địa điểm, headline, website, mục tiêu); **chỉ cục bộ**, không đồng bộ lên website và không bị ghi đè khi sync. |
+| `~/.personal-job-agent/browser-logins.json` (0600) | Trạng thái đăng nhập thành công gần nhất theo từng nền tảng (tên cookie phát hiện được, thời điểm; không lưu giá trị cookie). |
 | `~/.personal-job-agent/config.json` (0600) | Cấu hình không bí mật (`siteUrl`, `syncTtlMinutes`, LLM model/baseUrl được phép, giới hạn, cờ mặc định). Không chứa token. |
 
 Đăng xuất (`account logout` hoặc nút **Đăng xuất**) thu hồi token trên website (best effort), xoá `site_sync_token` khỏi SecretStore và xoá toàn bộ thư mục `sync/`. Con người có thể đăng xuất và đăng nhập lại bất cứ lúc nào; token sống 90 ngày, không có refresh token.

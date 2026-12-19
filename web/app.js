@@ -45,13 +45,12 @@
       items: [],
       loaded: false,
       loading: false,
-      loadingMore: false,
       error: null,
       query: "",
       source: "",
       location: "",
-      limit: 100,
-      offset: 0,
+      limit: 20,
+      page: 1,
       total: 0,
       hasMore: false,
     },
@@ -295,33 +294,40 @@
   }
 
   async function loadJobs(options = {}) {
-    const append = options.append === true;
-    if (append && (state.jobs.loadingMore || !state.jobs.hasMore)) return;
-    if (append) state.jobs.loadingMore = true;
-    else {
-      state.jobs.loading = true;
-      state.jobs.error = null;
+    if (options.page !== undefined) {
+      const parsed = Number(options.page);
+      state.jobs.page = Number.isFinite(parsed) ? Math.max(1, Math.trunc(parsed)) : 1;
     }
+    state.jobs.loading = true;
+    state.jobs.error = null;
     try {
+      const limit = state.jobs.limit || 20;
       const qs = new URLSearchParams();
       if (state.jobs.query.trim()) qs.set("query", state.jobs.query.trim());
       if (state.jobs.source.trim()) qs.set("source", state.jobs.source.trim());
       if (state.jobs.location.trim()) qs.set("location", state.jobs.location.trim());
-      qs.set("limit", String(state.jobs.limit || 100));
-      qs.set("offset", String(append ? state.jobs.items.length : 0));
+      qs.set("limit", String(limit));
+      qs.set("offset", String((state.jobs.page - 1) * limit));
       const data = await apiFetch(`/api/jobs?${qs.toString()}`);
       const fetched = data.jobs || [];
-      state.jobs.items = append ? [...state.jobs.items, ...fetched] : fetched;
-      state.jobs.offset = typeof data.offset === "number" ? data.offset : append ? state.jobs.items.length - fetched.length : 0;
-      state.jobs.total = typeof data.total === "number" ? data.total : state.jobs.items.length;
-      state.jobs.hasMore = typeof data.hasMore === "boolean" ? data.hasMore : false;
+      const total = typeof data.total === "number" ? data.total : fetched.length;
+      if (fetched.length === 0 && total > 0 && state.jobs.page > 1) {
+        const lastPage = Math.max(1, Math.ceil(total / limit));
+        if (state.jobs.page > lastPage) {
+          state.jobs.page = lastPage;
+          state.jobs.loading = false;
+          await loadJobs();
+          return;
+        }
+      }
+      state.jobs.items = fetched;
+      state.jobs.total = total;
+      state.jobs.hasMore = typeof data.hasMore === "boolean" ? data.hasMore : state.jobs.page * limit < total;
       state.jobs.loaded = true;
     } catch (error) {
-      if (append) showToast(`Không tải thêm được việc làm: ${error.message}`, "error");
-      else state.jobs.error = error.message;
+      state.jobs.error = error.message;
     } finally {
       state.jobs.loading = false;
-      state.jobs.loadingMore = false;
     }
   }
 
@@ -669,14 +675,38 @@
     } else {
       const shown = jobs.items.length;
       const total = Math.max(jobs.total || 0, shown);
+      const limit = jobs.limit || 20;
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      const page = Math.min(Math.max(1, jobs.page || 1), totalPages);
+      const from = shown > 0 ? (page - 1) * limit + 1 : 0;
+      const to = from + shown - 1;
+      const numbers = [];
+      if (totalPages <= 7) {
+        for (let index = 1; index <= totalPages; index += 1) numbers.push(index);
+      } else {
+        const wanted = [...new Set([1, page - 1, page, page + 1, totalPages].filter((item) => item >= 1 && item <= totalPages))].sort((a, b) => a - b);
+        let previous = 0;
+        for (const item of wanted) {
+          if (item - previous > 1) numbers.push("…");
+          numbers.push(item);
+          previous = item;
+        }
+      }
+      const pageControls = numbers
+        .map((item) =>
+          item === "…"
+            ? `<span class="small muted">…</span>`
+            : `<button type="button" class="btn btn-sm ${item === page ? "btn-accent" : ""}" data-action="jobs-page" data-page="${item}" ${item === page ? "disabled" : ""}>${item}</button>`,
+        )
+        .join("");
       body = `<div class="job-list mt-16">${jobs.items.map(renderJobCard).join("")}</div>
         <div class="between mt-16">
-          <div class="small muted">Đang hiển thị ${shown} / ${total} việc làm ACTIVE</div>
-          ${
-            jobs.hasMore
-              ? `<button type="button" class="btn btn-sm" data-action="jobs-load-more" ${jobs.loadingMore ? "disabled" : ""}>${jobs.loadingMore ? '<span class="spinner"></span> Đang tải…' : `Tải thêm ${Math.min(jobs.limit, total - shown)} việc`}</button>`
-              : `<span class="small muted">Đã hiển thị tất cả ${total} việc làm ACTIVE</span>`
-          }
+          <div class="small muted">Trang ${page} / ${totalPages} · Hiển thị ${from}–${to} / ${total} việc làm ACTIVE</div>
+          <div class="row-wrap">
+            <button type="button" class="btn btn-sm" data-action="jobs-page" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>Trước</button>
+            ${pageControls}
+            <button type="button" class="btn btn-sm" data-action="jobs-page" data-page="${page + 1}" ${page >= totalPages ? "disabled" : ""}>Sau</button>
+          </div>
         </div>`;
     }
     return `
@@ -1193,24 +1223,48 @@
   function renderFirefoxView() {
     const overview = state.overview || {};
     const browser = state.browser;
+    const browserLogins = overview.browserLogins || {};
     const activeRun = isRunActive(state.run);
     const platforms = (overview.platforms || []).filter((item) => item.id !== "generic");
     const loginBlocked = Boolean(browser?.active) || activeRun;
+    const loginSuccess = Boolean(browser?.active && browser.mode === "login" && browser.loginDetected);
     const banner = browser?.active
       ? `<div class="browser-banner">
           <div>
-            <strong>${browser.mode === "login" ? "Firefox đang mở để đăng nhập" : "Firefox đang mở việc thủ công"} · ${esc(browser.platformLabel)}</strong>
+            <div class="row-wrap">
+              <strong>${loginSuccess ? `Đăng nhập thành công · ${esc(browser.platformLabel)}` : browser.mode === "login" ? `Firefox đang mở để đăng nhập · ${esc(browser.platformLabel)}` : `Firefox đang mở việc thủ công · ${esc(browser.platformLabel)}`}</strong>
+              ${loginSuccess ? `<span class="badge success no-dot">Đã đăng nhập${browser.loggedInAt ? ` · ${esc(fmtDate(browser.loggedInAt))}` : ""}</span>` : ""}
+            </div>
             <div class="small muted mt-8">${esc(browser.title || "Đang tải trang")}</div>
             <div class="tiny muted mono mt-8">${esc(browser.url)}</div>
-            <div class="small muted mt-8">Đăng nhập / hoàn tất thao tác trực tiếp trong cửa sổ Firefox. Không nhập mật khẩu vào tool; phiên được lưu trong profile bền khi đóng cửa sổ.</div>
+            <div class="small muted mt-8">${
+              loginSuccess
+                ? "Tool đã phát hiện phiên đăng nhập và lưu trạng thái vào máy. Bạn có thể đóng Firefox; phiên vẫn được giữ trong profile bền."
+                : "Đăng nhập / hoàn tất thao tác trực tiếp trong cửa sổ Firefox. Không nhập mật khẩu vào tool; phiên được lưu trong profile bền khi đóng cửa sổ."
+            }</div>
           </div>
           <button type="button" class="btn btn-primary" data-action="browser-close">${icon("x")} Đóng Firefox</button>
         </div>`
       : `<div class="notice info">Chưa có cửa sổ Firefox thủ công nào. Mở một nền tảng bên dưới để đăng nhập trước khi chạy ứng tuyển.</div>`;
+    const loggedPlatforms = Object.values(browserLogins);
+    const loginSummary = loggedPlatforms.length
+      ? `<div class="notice info">
+          <strong>Đã đăng nhập thành công trên máy:</strong>
+          ${loggedPlatforms
+            .map((record) => `${esc(record.platformLabel || record.platform)} (${esc(fmtDate(record.loggedInAt))})`)
+            .join(" · ")}
+        </div>`
+      : "";
     const cards = platforms
       .map((platform) => {
+        const activeHere = browser?.active && browser.platform === platform.id;
+        const loginRecord =
+          browserLogins[platform.id] ||
+          (activeHere && browser.mode === "login" && browser.loginDetected
+            ? { platformLabel: platform.label, loggedInAt: browser.loggedInAt }
+            : null);
         const loginDisabled = loginBlocked || !platform.loginUrl || Boolean(platform.manualOnly);
-        const buttonLabel = browser?.active && browser.platform === platform.id ? "Đang mở" : "Mở đăng nhập";
+        const buttonLabel = activeHere ? "Đang mở" : loginRecord ? "Đăng nhập lại" : "Mở đăng nhập";
         return `
           <article class="platform-card">
             <div class="between">
@@ -1227,6 +1281,7 @@
                       ? `<span class="badge no-dot neutral">Đăng nhập ?</span>`
                       : `<span class="badge no-dot success">Không cần đăng nhập</span>`
               }
+              ${loginRecord ? `<span class="badge no-dot success">Đã đăng nhập${loginRecord.loggedInAt ? ` · ${esc(fmtDate(loginRecord.loggedInAt))}` : ""}</span>` : ""}
               <span class="badge no-dot ${platform.verification === "submit-verified" ? "success" : "neutral"}">${esc(platform.verification || "chưa kiểm chứng")}</span>
             </div>
             <div class="platform-note">${esc(platform.notes || "")}</div>
@@ -1243,6 +1298,7 @@
     return `
       <div class="stack">
         ${banner}
+        ${loginSummary}
         ${activeRun ? `<div class="notice">Không thể mở Firefox thủ công khi tiến trình ứng tuyển đang chạy. Hãy vào Hàng đợi để xem hoặc hủy tiến trình.</div>` : ""}
         <div class="section-head">
           <div><h2>Nền tảng tuyển dụng</h2><p>Hỗ trợ ${platforms.length} nền tảng Việt Nam. Mở Firefox ở chế độ hiển thị để tự đăng nhập — tool không lưu mật khẩu, không vượt CAPTCHA/MFA.</p></div>
@@ -1584,18 +1640,59 @@
       </section>`;
 
     const accountEmail = settings.account?.account?.email || settings.account?.account?.id || "—";
-    const profileSummary = profile
-      ? `<div class="card settings-section"><h2>Hồ sơ hiện tại</h2><p class="section-desc">Dữ liệu đọc từ tài khoản Wenji jobs (chỉ đọc).</p>
-          <table class="kv-table">
-            <tr><td>Ứng viên</td><td>${esc(profile.name || "—")} &lt;${esc(profile.email || accountEmail)}&gt;</td></tr>
-            <tr><td>Mục tiêu</td><td>${esc(profile.targetRole || "chưa đặt")} · ${esc(profile.targetLocation || "chưa đặt địa điểm")} · ${esc(profile.desiredSalary || "chưa đặt lương")}</td></tr>
-            <tr><td>Kỹ năng</td><td>${profile.skills ? `${profile.skills.confirmed}/${profile.skills.total} đã xác nhận` : "—"}</td></tr>
-            <tr><td>CV</td><td>${esc(profile.cvSummary || "—")}</td></tr>
-            <tr><td>File cấu hình</td><td class="mono">${esc(settings.configPath || "")}</td></tr>
-            <tr><td>Thư mục tool</td><td class="mono">${esc(settings.homeDir || "")}</td></tr>
-          </table>
-        </div>`
-      : `<div class="card settings-section"><h2>Hồ sơ hiện tại</h2><p class="section-desc">Đăng nhập website và đồng bộ để xem hồ sơ.</p></div>`;
+    const derivedMap = Object.fromEntries(derivedAnswers);
+    const localProfile = settings.profileLocal || { overrides: {}, count: 0 };
+    const localOverrides = localProfile.overrides || {};
+    const profileValues = {
+      name: localOverrides.name ?? profile?.name ?? "",
+      email: localOverrides.email ?? profile?.email ?? "",
+      phone: localOverrides.phone ?? derivedMap.phone ?? "",
+      location: localOverrides.location ?? derivedMap.location ?? "",
+      headline: localOverrides.headline ?? derivedMap.headline ?? "",
+      website: localOverrides.website ?? derivedMap.website ?? "",
+      targetRole: localOverrides.targetRole ?? profile?.targetRole ?? "",
+      targetLocation: localOverrides.targetLocation ?? profile?.targetLocation ?? "",
+      desiredSalary: localOverrides.desiredSalary ?? profile?.desiredSalary ?? "",
+    };
+    const profileField = (id, name, label, value, type = "text", placeholder = "") => `
+      <div class="field">
+        <label for="${id}">${esc(label)}</label>
+        <input id="${id}" name="${esc(name)}" class="input" type="${type}" value="${esc(value || "")}" placeholder="${esc(placeholder)}" data-baseline="${esc(value || "")}" data-local-override="${localOverrides[name] !== undefined ? "1" : "0"}" />
+      </div>`;
+    const profileSummary = `
+      <div class="card settings-section">
+        <div class="between">
+          <h2>Hồ sơ hiện tại</h2>
+          ${localProfile.count > 0 ? `<span class="badge no-dot warn">Đang dùng ${localProfile.count} trường sửa trên máy</span>` : `<span class="badge no-dot neutral">Đọc từ website</span>`}
+        </div>
+        <p class="section-desc">Thông tin cơ bản có thể sửa trực tiếp. Thay đổi <strong>chỉ lưu trên máy này</strong> và <strong>không đồng bộ lên website</strong>.</p>
+        <form id="profile-local-form" class="stack">
+          <div class="form-grid">
+            ${profileField("profile-local-name", "name", "Họ và tên", profileValues.name)}
+            ${profileField("profile-local-email", "email", "Email", profileValues.email, "email")}
+            ${profileField("profile-local-phone", "phone", "Số điện thoại", profileValues.phone, "tel")}
+            ${profileField("profile-local-location", "location", "Địa điểm hiện tại", profileValues.location, "text", "Hà Nội, Hồ Chí Minh…")}
+            ${profileField("profile-local-headline", "headline", "Headline / chức danh", profileValues.headline, "text", "Ví dụ: Backend Developer")}
+            ${profileField("profile-local-website", "website", "Website / portfolio", profileValues.website, "text", "https://…")}
+            ${profileField("profile-local-target-role", "targetRole", "Vị trí mục tiêu", profileValues.targetRole)}
+            ${profileField("profile-local-target-location", "targetLocation", "Địa điểm mong muốn", profileValues.targetLocation)}
+            ${profileField("profile-local-desired-salary", "desiredSalary", "Lương mong muốn", profileValues.desiredSalary)}
+          </div>
+          <div class="row-wrap">
+            <button type="submit" class="btn btn-primary">${icon("check")} Lưu hồ sơ trên máy</button>
+            ${localProfile.count > 0 ? `<button type="button" class="btn" data-action="profile-local-reset">Xoá sửa trên máy</button>` : ""}
+            <span class="hint">Lưu tại <span class="mono">${esc(settings.homeDir || "")}/profile.local.json</span>. Để trống một trường để dùng lại dữ liệu đồng bộ từ website.</span>
+          </div>
+        </form>
+        <div class="divider"></div>
+        <table class="kv-table">
+          <tr><td>Tài khoản đồng bộ</td><td>${esc(profile?.name || "—")} &lt;${esc(profile?.email || accountEmail)}&gt;</td></tr>
+          <tr><td>Kỹ năng</td><td>${profile?.skills ? `${profile.skills.confirmed}/${profile.skills.total} đã xác nhận` : "—"}</td></tr>
+          <tr><td>CV</td><td>${esc(profile?.cvSummary || "—")}</td></tr>
+          <tr><td>File cấu hình</td><td class="mono">${esc(settings.configPath || "")}</td></tr>
+          <tr><td>Thư mục tool</td><td class="mono">${esc(settings.homeDir || "")}</td></tr>
+        </table>
+      </div>`;
 
     return `
       <div class="stack">
@@ -1935,9 +2032,9 @@
         });
         return;
       }
-      case "jobs-load-more": {
+      case "jobs-page": {
         await guarded(el, async () => {
-          await loadJobs({ append: true });
+          await loadJobs({ page: Number(el.dataset.page) });
           renderView();
         });
         return;
@@ -2016,7 +2113,11 @@
         await guarded(el, async () => {
           const result = await apiFetch("/api/browser/login", { method: "POST", body: { platform: el.dataset.platform } });
           state.browser = result.browser;
-          showToast(`Đã mở Firefox tới ${result.browser.platformLabel}. Hãy đăng nhập thủ công rồi quay lại đây để đóng Firefox.`, "success");
+          if (result.login) {
+            showToast(`Đã phát hiện đăng nhập ${result.login.platformLabel} thành công.`, "success");
+          } else {
+            showToast(`Đã mở Firefox tới ${result.browser.platformLabel}. Hãy đăng nhập thủ công rồi quay lại đây để đóng Firefox.`, "success");
+          }
           await loadOverview();
           renderView();
           updateShell();
@@ -2037,12 +2138,16 @@
       }
       case "browser-close": {
         await guarded(el, async () => {
-          await apiFetch("/api/browser/close", { method: "POST", body: {} });
+          const result = await apiFetch("/api/browser/close", { method: "POST", body: {} });
           state.browser = null;
-          showToast("Đã đóng Firefox và lưu phiên vào profile.", "success");
           await loadOverview();
           renderView();
           updateShell();
+          if (result.login) {
+            showToast(`Đăng nhập ${result.login.platformLabel} thành công. Phiên đã lưu vào profile.`, "success");
+          } else {
+            showToast("Đã đóng Firefox và lưu phiên vào profile.", "success");
+          }
         });
         return;
       }
@@ -2150,6 +2255,14 @@
         });
         return;
       }
+      case "profile-local-reset": {
+        await guarded(el, async () => {
+          await apiFetch("/api/profile/local/reset", { method: "POST", body: {} });
+          await refreshLocal({ settings: true });
+          showToast("Đã xoá các trường sửa trên máy; dùng lại dữ liệu từ website.", "success");
+        });
+        return;
+      }
       case "answer-delete": {
         await guarded(el, async () => {
           const result = await apiFetch("/api/answers", { method: "POST", body: { action: "unset", key: el.dataset.key } });
@@ -2182,6 +2295,7 @@
       state.jobs.query = readValue("jobs-query");
       state.jobs.source = readValue("jobs-source");
       state.jobs.location = readValue("jobs-location");
+      state.jobs.page = 1;
       state.jobs.loaded = false;
       renderView();
       await loadJobs();
@@ -2223,6 +2337,30 @@
       } finally {
         state.recommend.loading = false;
         if (state.view === "jobs") renderView();
+      }
+      return;
+    }
+    if (form.id === "profile-local-form") {
+      const values = {};
+      for (const input of form.querySelectorAll("input[name]")) {
+        const value = input.value.trim();
+        const baseline = (input.dataset.baseline || "").trim();
+        const hadOverride = input.dataset.localOverride === "1";
+        if (hadOverride || value !== baseline) values[input.name] = value;
+      }
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      try {
+        await apiFetch("/api/profile/local", { method: "POST", body: values });
+        await loadOverview();
+        await loadSettings();
+        renderView();
+        updateShell();
+        showToast("Đã lưu hồ sơ trên máy (không đồng bộ lên website).", "success");
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        if (submit) submit.disabled = false;
       }
       return;
     }
@@ -2461,13 +2599,26 @@
       }
     });
     source.addEventListener("browser", (event) => {
+      let nextBrowser = null;
       try {
-        state.browser = JSON.parse(event.data);
+        nextBrowser = JSON.parse(event.data);
       } catch {
         return;
       }
+      const previous = state.browser;
+      state.browser = nextBrowser;
       updateShell();
-      if (state.view === "firefox") renderView();
+      if (nextBrowser?.loginDetected && !previous?.loginDetected) {
+        showToast(`Đăng nhập ${nextBrowser.platformLabel} thành công.`, "success");
+      }
+      if (!nextBrowser) {
+        loadOverview().then(() => {
+          if (state.view === "firefox") renderView();
+          updateShell();
+        });
+      } else if (state.view === "firefox") {
+        renderView();
+      }
     });
     source.addEventListener("refresh", () => {
       scheduleRefresh(false);

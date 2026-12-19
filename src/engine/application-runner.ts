@@ -6,6 +6,7 @@ import type { CliContext } from "../commands/common";
 import { delay, requireGateway } from "../commands/common";
 import { CancelledError, ConfigError, NotFoundError, RateLimitError } from "../errors";
 import { formatAnswersText, loadAnswers, mergeAnswers } from "../integration/answers";
+import { localProfileAnswerOverrides, loadLocalProfile, localProfilePath } from "../store/local-profile";
 import { prepareCvAttachment } from "../integration/cv";
 import { createLlmClientFromConfig, type LlmClient } from "../matching/llm";
 import { appendRedactedLog } from "../store/secrets";
@@ -211,8 +212,9 @@ export async function runApplications(
   const capped = maxFlag !== undefined ? targets.slice(0, maxFlag) : targets;
 
   const profile = await gateway.getCandidateProfile();
+  const localProfile = loadLocalProfile(localProfilePath(ctx.config.homeDir));
   const answersText = formatAnswersText(
-    mergeAnswers(profile, loadAnswers(ctx.config.answersPath)),
+    mergeAnswers(profile, loadAnswers(ctx.config.answersPath), localProfileAnswerOverrides(localProfile)),
     ctx.secrets.valuesForRedaction(),
   );
   const cv = await prepareCvAttachment({

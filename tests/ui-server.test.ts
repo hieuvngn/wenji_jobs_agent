@@ -407,6 +407,79 @@ describe("standalone local UI server", () => {
     expect(invalid.status).toBe(400);
   });
 
+  it("saves editable profile basics only on the local machine", async () => {
+    await startHarness();
+    const save = await api("/api/profile/local", {
+      method: "POST",
+      body: {
+        name: "  Tên Trên Máy  ",
+        email: "local@example.com",
+        phone: "0901234567",
+        location: "Đà Nẵng",
+        headline: "Backend Developer",
+        website: "https://me.example",
+        targetRole: "Backend",
+        targetLocation: "Remote",
+        desiredSalary: "35 triệu",
+      },
+    });
+    expect(save.status).toBe(200);
+    const saved = (await save.json()) as { profileLocal: { count: number; overrides: Record<string, string> } };
+    expect(saved.profileLocal.count).toBe(9);
+    expect(saved.profileLocal.overrides.name).toBe("Tên Trên Máy");
+    const localFile = path.join(home, "profile.local.json");
+    expect(fs.existsSync(localFile)).toBe(true);
+    expect(JSON.parse(fs.readFileSync(localFile, "utf8")).phone).toBe("0901234567");
+
+    const overview = (await (await api("/api/overview")).json()) as {
+      profile: { name: string; email: string; targetRole: string; targetLocation: string; desiredSalary: string };
+    };
+    expect(overview.profile.name).toBe("Tên Trên Máy");
+    expect(overview.profile.email).toBe("local@example.com");
+    expect(overview.profile.targetRole).toBe("Backend");
+    expect(overview.profile.targetLocation).toBe("Remote");
+    expect(overview.profile.desiredSalary).toBe("35 triệu");
+
+    const settings = (await (await api("/api/settings")).json()) as {
+      profileLocal: { count: number; overrides: Record<string, string> };
+      answers: { derived: Record<string, string> };
+    };
+    expect(settings.profileLocal.overrides.location).toBe("Đà Nẵng");
+    expect(settings.answers.derived.phone).toBe("0901234567");
+    expect(settings.answers.derived.full_name).toBe("Tên Trên Máy");
+
+    const reset = await api("/api/profile/local/reset", { method: "POST", body: {} });
+    expect(reset.status).toBe(200);
+    expect(fs.existsSync(localFile)).toBe(false);
+    const after = (await (await api("/api/overview")).json()) as { profile: { name: string; targetRole: string } };
+    expect(after.profile.name).toBe("Nguyễn Văn A");
+    expect(after.profile.targetRole).toBe("Kế toán");
+  });
+
+  it("returns persisted browser login success in overview", async () => {
+    await startHarness();
+    const filePath = path.join(home, "browser-logins.json");
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({
+        version: 1,
+        platforms: {
+          itviec: {
+            platform: "itviec",
+            platformLabel: "ITviec",
+            loggedInAt: "2026-12-19T11:00:00.000Z",
+            cookieNames: ["_ITViec_session"],
+          },
+        },
+      }),
+    );
+    const overview = (await (await api("/api/overview")).json()) as {
+      browserLogins: Record<string, { platformLabel: string; loggedInAt: string }>;
+    };
+    expect(overview.browserLogins.itviec?.platformLabel).toBe("ITviec");
+    expect(overview.browserLogins.itviec?.loggedInAt).toBe("2026-12-19T11:00:00.000Z");
+  });
+
   it("lists jobs, shows details, selects and skips through the API", async () => {
     await startHarness();
     const listingId = makeJob().listingId!;

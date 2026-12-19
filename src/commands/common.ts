@@ -3,6 +3,7 @@ import { ensureHomeDirs, hasLlmConfig, loadConfig, type ConfigOverrides } from "
 import { ConfigError } from "../errors";
 import type { PlatformGateway } from "../integration/gateway";
 import { SnapshotGateway } from "../integration/snapshot-gateway";
+import { localProfilePath } from "../store/local-profile";
 import { createLlmClientFromConfig, type LlmClient } from "../matching/llm";
 import { createRedactor, SecretStore, type Redactor } from "../store/secrets";
 import { StateStore } from "../store/state-store";
@@ -95,7 +96,7 @@ export function createCliContext(
   const store = new StateStore(config.statePath);
   const secrets = new SecretStore(config.secretsPath, config.secretKeyPath);
   const redactor = createRedactor([...secrets.valuesForRedaction(), config.llm.apiKey ?? ""]);
-  const gateway = new SnapshotGateway(config.syncDir);
+  const gateway = new SnapshotGateway(config.syncDir, localProfilePath(config.homeDir));
   const json = Boolean(overrides.json);
   return {
     config,
