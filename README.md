@@ -1,6 +1,6 @@
 # Personal AI Job Application Tool (`job-agent`) — v1.2.0
 
-Công cụ độc lập (Node/TypeScript, CLI + **giao diện web cục bộ**) giúp cá nhân tự động tìm, đánh giá và ứng tuyển việc làm bằng **Firefox hiển thị** (Playwright). Tool đồng bộ **một chiều website → tool** dữ liệu việc làm/CV/hồ sơ từ website Wenji jobs qua **đăng nhập Google** (Bearer token cấp qua trang đồng ý), lưu snapshot cục bộ, và tái sử dụng core của [AIHawk / Jobs_Applier_AI_Agent](https://github.com/hieuvngn/Jobs_Applier_AI_Agent) (vòng lặp LLM điền form, plugin ATS, xác minh sau khi gửi, proof/redaction).
+Công cụ độc lập (Node/TypeScript, CLI + **giao diện web cục bộ**) giúp cá nhân tự động tìm, đánh giá và ứng tuyển việc làm bằng **trình duyệt hiển thị** (**Firefox** mặc định qua Playwright, hoặc **Google Chrome**/**Brave** đã cài trên máy). Tool đồng bộ **một chiều website → tool** dữ liệu việc làm/CV/hồ sơ từ website Wenji jobs qua **đăng nhập Google** (Bearer token cấp qua trang đồng ý), lưu snapshot cục bộ, và tái sử dụng core của [AIHawk / Jobs_Applier_AI_Agent](https://github.com/hieuvngn/Jobs_Applier_AI_Agent) (vòng lặp LLM điền form, plugin ATS, xác minh sau khi gửi, proof/redaction).
 
 - **Không phải module của website**: tool không import `src/` lúc chạy và website vẫn hoạt động bình thường khi tool không cài/không chạy/lỗi. Website chỉ thêm các route đồng bộ `/api/job-agent/*`, trang đồng ý `/job-agent/connect` và bảng token riêng.
 - **Giao diện đồ hoạ cục bộ**: `job-agent ui` mở web UI tại `127.0.0.1` (token ngẫu nhiên mỗi lần chạy, cookie `HttpOnly`/`SameSite=Strict`), hoặc tạo lối tắt Desktop/menu bằng `npm run install-desktop` — dùng bằng nút bấm, không cần gõ lệnh.
@@ -15,7 +15,7 @@ Tài liệu chi tiết (nằm trong gói tải xuống):
 - `docs/job-agent/01-source-repository-audit.md` — phân tích repo nguồn AIHawk.
 - `docs/job-agent/02-integration-architecture.md` — kiến trúc tích hợp website API + sync client + snapshot gateway.
 - `docs/job-agent/03-platform-compatibility.md` — bảng tương thích 17 nền tảng + ATS.
-- `docs/job-agent/04-setup-and-firefox-guide.md` — cài đặt, đăng nhập Google/website, cấu hình Firefox/tài khoản.
+- `docs/job-agent/04-setup-and-firefox-guide.md` — cài đặt, đăng nhập Google/website, cấu hình trình duyệt/tài khoản.
 - `docs/job-agent/05-test-report.md` — kết quả kiểm thử thực tế.
 - `docs/job-agent/06-changes-and-limitations.md` — file thay đổi, giới hạn, việc chưa kiểm chứng.
 
@@ -23,17 +23,17 @@ Tài liệu chi tiết (nằm trong gói tải xuống):
 
 - Node.js >= 22.13 (đã test trên Node 24).
 - `npm` (hoặc pnpm/yarn tương đương).
-- Playwright Firefox: `npx playwright install firefox` (browser script riêng của Playwright, không dùng `/usr/bin/firefox`).
+- Trình duyệt: mặc định là **Playwright Firefox** — chạy `npx playwright install firefox` (browser script riêng của Playwright, không dùng `/usr/bin/firefox`). **Google Chrome** hoặc **Brave** dùng bản cài trên hệ thống và **không cần** `npx playwright install chromium`; nếu tool không tự phát hiện được, nhập đường dẫn thực thi trong **Cài đặt → Trình duyệt**. Chi tiết lựa chọn trình duyệt xem mục **5. Chọn trình duyệt**.
 - Tài khoản Google của bạn trên website Wenji jobs và địa chỉ website truy cập được từ máy (mặc định `http://localhost:3000`; xem `siteUrl` bên dưới). Website cần đã chạy migration `0022_job_agent_sync.sql`.
 - LLM API tương thích OpenAI/Anthropic cho tính năng điền form; người dùng tự chọn nhà cung cấp **OpenAI**, **Anthropic**, **Google Gemini** hoặc **Custom provider** (Base URL dạng OpenAI Compatible / Anthropic Compatible) và nhập key riêng trong giao diện Cài đặt (tool không dùng API/key của website). Chấm điểm phù hợp vẫn chạy deterministic nếu không có key.
-- Môi trường desktop để cửa sổ Firefox hiển thị (Linux cần `DISPLAY`/Wayland; nếu thiếu thư viện: `npx playwright install-deps firefox`).
+- Môi trường desktop để cửa sổ trình duyệt hiển thị (Linux cần `DISPLAY`/Wayland; nếu thiếu thư viện hệ thống mới chạy `npx playwright install-deps` — với Firefox có thể dùng `npx playwright install-deps firefox`).
 
 ## 2. Cài đặt
 
 ```bash
 cd job-agent
 npm install
-npx playwright install firefox
+npx playwright install firefox   # chỉ cần cho Firefox (mặc định); Chrome/Brave dùng bản cài hệ thống
 ```
 
 Chạy thử:
@@ -92,6 +92,8 @@ Tool chỉ tự đọc `.env` của repo cho khoá `APP_URL` làm fallback cho `
 ```bash
 export JOB_AGENT_SITE_URL="http://localhost:3000"  # địa chỉ website Wenji jobs (mặc định http://localhost:3000)
 export JOB_AGENT_SYNC_TTL_MINUTES="15"             # snapshot cũ hơn bao nhiêu phút thì tự đồng bộ lại (mặc định 15)
+export JOB_AGENT_BROWSER="firefox"                 # firefox (mặc định) | chrome | brave
+export JOB_AGENT_BROWSER_EXECUTABLE_PATH=""        # tùy chọn cho chrome/brave; bỏ trống để tự phát hiện
 export JOB_AGENT_LLM_PROVIDER="openai"             # openai | anthropic | google | custom
 export JOB_AGENT_LLM_API_KEY="..."                 # key LLM riêng của bạn (hoặc nhập trong giao diện Cài đặt)
 export JOB_AGENT_LLM_MODEL="gpt-4o-mini"           # mặc định: OpenAI gpt-4o-mini, Anthropic claude-sonnet-4-5, Google gemini-2.5-flash
@@ -108,6 +110,9 @@ Hoặc tạo `~/.personal-job-agent/config.json`:
 {
   "siteUrl": "http://localhost:3000",
   "syncTtlMinutes": 15,
+  "browser": {
+    "engine": "firefox"
+  },
   "maxApplicationsPerHour": 5,
   "maxApplicationsPerDay": 20,
   "maxFormSteps": 80,
@@ -118,7 +123,54 @@ Hoặc tạo `~/.personal-job-agent/config.json`:
 
 Schema `config.json` là strict với khoá lạ, nhưng khi đọc file tool tự động bỏ qua các khoá legacy từ v1.1.0 (`ownerEmail`, `ownerId`, `databaseUrl`, `objectStorageRoot`, `owner`) — không cần xoá thủ công khi nâng cấp. `JOB_AGENT_HOME` đổi thư mục lưu trữ (mặc định `~/.personal-job-agent`). Xem bảng biến đầy đủ trong `docs/job-agent/04-setup-and-firefox-guide.md`.
 
-## 5. Giao diện đồ hoạ (không cần gõ lệnh)
+## 5. Chọn trình duyệt
+
+Tool dùng **một trình duyệt chung** cho đăng nhập thủ công, ứng tuyển, đăng xuất và CLI: **Firefox** (mặc định, qua Playwright), **Google Chrome** hoặc **Brave** (dùng bản cài trên hệ thống). Không có Chromium bundle đi kèm và **không tự fallback** sang trình duyệt khác: nếu trình duyệt đã chọn thiếu hoặc đường dẫn không hợp lệ, tool báo lỗi kèm hướng dẫn.
+
+**Cấu hình** (ưu tiên `JOB_AGENT_*` > `config.json` > mặc định):
+
+| Khoá / biến môi trường | Giá trị | Ý nghĩa |
+|---|---|---|
+| `browser.engine` / `JOB_AGENT_BROWSER` | `firefox` (mặc định) \| `chrome` \| `brave` | Trình duyệt dùng cho toàn tool |
+| `browser.executablePath` / `JOB_AGENT_BROWSER_EXECUTABLE_PATH` | đường dẫn file thực thi (hỗ trợ `~`) hoặc trống | Đường dẫn thủ công cho Chrome/Brave; trống = tự động phát hiện. Không áp dụng cho Firefox (Firefox luôn dùng Playwright Firefox) |
+
+```json
+{
+  "browser": {
+    "engine": "chrome",
+    "executablePath": "/usr/bin/google-chrome"
+  }
+}
+```
+
+```bash
+export JOB_AGENT_BROWSER="chrome"                                  # firefox | chrome | brave
+export JOB_AGENT_BROWSER_EXECUTABLE_PATH="/usr/bin/google-chrome"  # tùy chọn; bỏ trống để tự phát hiện
+```
+
+**Tự động phát hiện** (khi `executablePath` trống):
+
+- **Google Chrome**: PATH `google-chrome`/`google-chrome-stable`; Linux thêm `/usr/bin/google-chrome`, `/usr/bin/google-chrome-stable`, `/opt/google/chrome/google-chrome`; macOS `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` và `~/Applications/...`; Windows `%PROGRAMFILES%`, `%PROGRAMFILES(X86)%`, `%LOCALAPPDATA%` + PATH.
+- **Brave**: PATH `brave-browser`/`brave`; Linux thêm `/usr/bin/brave-browser`, `/usr/bin/brave`, `/opt/brave.com/brave/brave-browser`, `/snap/bin/brave`; macOS `/Applications/Brave Browser.app/Contents/MacOS/Brave Browser` và `~/Applications/...`; Windows `%PROGRAMFILES%`, `%PROGRAMFILES(X86)%`, `%LOCALAPPDATA%` + PATH.
+- **Firefox**: bản Playwright Firefox (`npx playwright install firefox`).
+
+Chrome/Brave dùng bản cài trên máy (Playwright Chromium chỉ điều khiển tiến trình đó), **không cần** `npx playwright install chromium`. Đường dẫn thực thi thủ công phải tồn tại, là file và (trên Linux/macOS) có quyền thực thi; nếu không, tool báo lỗi thay vì âm thầm chuyển sang trình duyệt khác.
+
+**Profile & trạng thái đăng nhập theo trình duyệt**:
+
+| Trình duyệt | Thư mục profile trong `~/.personal-job-agent/` (0700) |
+|---|---|
+| Firefox (mặc định) | `firefox-profile/` |
+| Google Chrome | `chrome-profile/` |
+| Brave | `brave-profile/` |
+
+- Mỗi trình duyệt dùng profile riêng; cookie/phiên đăng nhập **không dùng chung** giữa các trình duyệt.
+- `browser-logins.json` (0600) dùng **phiên bản 2**, lưu trạng thái **Đã đăng nhập** riêng cho từng trình duyệt dưới `browsers.<engine>.platforms` (chỉ tên cookie phát hiện được và thời điểm, không lưu giá trị cookie). File v1 cũ được tự đọc như của Firefox; khi ghi sẽ ghi v2.
+- **Khi đổi trình duyệt**, profile mới chưa có phiên nên trạng thái đăng nhập của trình duyệt mới bắt đầu rỗng — bạn cần đăng nhập lại thủ công từng nền tảng trong trình duyệt mới. Quay lại trình duyệt cũ thì phiên/trạng thái cũ vẫn còn.
+- **Không thể đổi trình duyệt/đường dẫn** khi tiến trình ứng tuyển đang chạy hoặc cửa sổ trình duyệt thủ công đang mở; hãy chờ, hủy hoặc đóng cửa sổ trước. Khi lưu, tool kiểm tra Playwright Firefox (nếu chọn Firefox) hoặc Chrome/Brave phải tồn tại và thực thi được; nếu lỗi, cấu hình cũ giữ nguyên.
+- Trong **Cài đặt → Trình duyệt**: chọn trình duyệt, xem trạng thái tự phát hiện của từng trình duyệt, nhập **Đường dẫn thực thi (tùy chọn)** cho Chrome/Brave và bấm **Lưu trình duyệt**. `doctor` báo trình duyệt đang chọn, nguồn (`playwright`/`manual`/`auto`), đường dẫn, profile và việc phát hiện Chrome/Brave.
+
+## 6. Giao diện đồ hoạ (không cần gõ lệnh)
 
 ```bash
 ./bin/job-agent.mjs ui
@@ -137,19 +189,19 @@ npm run install-desktop
 
 Giao diện gồm:
 
-- **Tổng quan**: trạng thái tài khoản/đồng bộ website (email, lần sync, số việc, banner dữ liệu cũ hoặc phiên hết hạn), LLM/Firefox/hồ sơ, số liệu hàng đợi, kiểm tra hệ thống.
+- **Tổng quan**: trạng thái tài khoản/đồng bộ website (email, lần sync, số việc, banner dữ liệu cũ hoặc phiên hết hạn), LLM/trình duyệt/hồ sơ, số liệu hàng đợi, kiểm tra hệ thống.
 - **Việc làm & gợi ý**: tìm/lọc việc từ snapshot đã đồng bộ, xem chi tiết JD, chọn/bỏ qua, chạy AI gợi ý (deterministic hoặc LLM) và xem điểm phù hợp; danh sách tin chia trang **20 tin/trang** kèm tổng số tin và điều hướng trang.
 - **Hàng đợi ứng tuyển**: chọn phạm vi, CV, dry-run/tự động gửi, chạy tác vụ nền có tiến trình trực tiếp, **hộp xác nhận trước khi gửi** (hiển thị và xem trước CV PDF sẽ đính kèm ngay trong hộp thoại, kèm nút mở tab mới), nút hủy tiến trình, lịch sử trạng thái và xem ảnh bằng chứng.
-- **Firefox & đăng nhập**: mở Firefox hiển thị tới trang đăng nhập từng nền tảng (17 nguồn), giữ phiên trong profile bền, đóng Firefox bằng nút khi đã đăng nhập xong; tool tự phát hiện phiên đăng nhập thành công và hiển thị trạng thái **Đã đăng nhập** trên từng nền tảng (lưu tại `browser-logins.json`, không lưu cookie/mật khẩu). Nút **Đăng xuất** trên từng nền tảng đã đăng nhập sẽ xoá cookie phiên của nền tảng đó khỏi profile Firefox và xoá trạng thái đã lưu. Nút **Đăng xuất** ở chân thanh bên dùng để ngắt kết nối tài khoản website. Tool không nhập mật khẩu, không vượt CAPTCHA/MFA.
-- **Cài đặt**: kết nối tài khoản website (`siteUrl`, đăng nhập Google, đồng bộ ngay, đăng xuất), sửa **hồ sơ cơ bản** (họ tên, email, điện thoại, địa điểm, headline, website, vị trí/địa điểm/lương mong muốn) chỉ lưu trên máy tại `profile.local.json` — **không đồng bộ lên website**; **xem CV hiện tại trong popup bằng nút “Xem CV”** (iframe PDF + nút mở tab mới, không chiếm chỗ trực tiếp trên trang); giới hạn giờ/ngày, số bước form, CV (tạo PDF từ resume document hoặc upload PDF), câu trả lời ứng tuyển và secrets/redaction.
+- **Trình duyệt & đăng nhập**: mở trình duyệt hiển thị (Firefox/Google Chrome/Brave theo **Cài đặt → Trình duyệt**) tới trang đăng nhập từng nền tảng (17 nguồn), giữ phiên trong profile bền của trình duyệt đó, đóng trình duyệt bằng nút khi đã đăng nhập xong; tool tự phát hiện phiên đăng nhập thành công và hiển thị trạng thái **Đã đăng nhập** trên từng nền tảng (lưu riêng theo từng trình duyệt trong `browser-logins.json` v2, không lưu cookie/mật khẩu). Nút **Đăng xuất** trên từng nền tảng đã đăng nhập sẽ xoá cookie phiên của nền tảng đó khỏi profile trình duyệt đang chọn và xoá trạng thái đã lưu của trình duyệt đó. Nút **Đăng xuất** ở chân thanh bên dùng để ngắt kết nối tài khoản website. Tool không nhập mật khẩu, không vượt CAPTCHA/MFA.
+- **Cài đặt**: kết nối tài khoản website (`siteUrl`, đăng nhập Google, đồng bộ ngay, đăng xuất), sửa **hồ sơ cơ bản** (họ tên, email, điện thoại, địa điểm, headline, website, vị trí/địa điểm/lương mong muốn) chỉ lưu trên máy tại `profile.local.json` — **không đồng bộ lên website**; **xem CV hiện tại trong popup bằng nút “Xem CV”** (iframe PDF + nút mở tab mới, không chiếm chỗ trực tiếp trên trang); giới hạn giờ/ngày, số bước form, CV (tạo PDF từ resume document hoặc upload PDF), câu trả lời ứng tuyển, secrets/redaction và mục **Trình duyệt** (chọn Firefox/Google Chrome/Brave, đường dẫn thực thi tùy chọn cho Chrome/Brave, trạng thái tự phát hiện).
 - **LLM API key & nhà cung cấp**: chọn nhà cung cấp **OpenAI**, **Anthropic**, **Google Gemini** hoặc **Custom provider**; với Custom provider nhập Base URL và chọn định dạng **OpenAI Compatible** hoặc **Anthropic Compatible**; đổi baseUrl/model/timeout; **LLM API key lưu mã hoá AES-256-GCM**.
 
-LLM API key nhập trong giao diện được lưu trong SecretStore dưới tên `llm_api_key` và là nguồn key mặc định của tool (không lấy từ `.env` hay biến `LLM_*` của website; vẫn thấp hơn `JOB_AGENT_LLM_API_KEY` / `config.json`). Request LLM được gửi tới nhà cung cấp/Base URL đã chọn bằng giao thức tương ứng (OpenAI-compatible cho OpenAI/Google Gemini, Anthropic Messages API cho Anthropic/Anthropic Compatible). Không có key: vẫn xem việc, chọn/bỏ qua, xếp hạng kỹ năng; `apply` sẽ báo lỗi cấu hình trước khi mở Firefox.
+LLM API key nhập trong giao diện được lưu trong SecretStore dưới tên `llm_api_key` và là nguồn key mặc định của tool (không lấy từ `.env` hay biến `LLM_*` của website; vẫn thấp hơn `JOB_AGENT_LLM_API_KEY` / `config.json`). Request LLM được gửi tới nhà cung cấp/Base URL đã chọn bằng giao thức tương ứng (OpenAI-compatible cho OpenAI/Google Gemini, Anthropic Messages API cho Anthropic/Anthropic Compatible). Không có key: vẫn xem việc, chọn/bỏ qua, xếp hạng kỹ năng; `apply` sẽ báo lỗi cấu hình trước khi mở trình duyệt.
 
-## 6. Luồng sử dụng CLI (tuỳ chọn cho người dùng nâng cao)
+## 7. Luồng sử dụng CLI (tuỳ chọn cho người dùng nâng cao)
 
 ```bash
-# 1) Kiểm tra cấu hình, website, tài khoản/snapshot, Firefox, LLM
+# 1) Kiểm tra cấu hình, website, tài khoản/snapshot, trình duyệt, LLM
 ./bin/job-agent.mjs doctor
 
 # 1b) Đăng nhập Google trên website và đồng bộ dữ liệu (nếu chưa làm trong giao diện)
@@ -172,7 +224,7 @@ LLM API key nhập trong giao diện được lưu trong SecretStore dưới tê
 ./bin/job-agent.mjs skip <jobRef> [--reason "không phù hợp"]
 ./bin/job-agent.mjs queue
 
-# 6) Đăng nhập thủ công một lần vào Firefox profile (cookie/phiên được giữ)
+# 6) Đăng nhập thủ công một lần vào profile trình duyệt đang chọn (cookie/phiên được giữ)
 ./bin/job-agent.mjs login itviec
 
 # 7) Ứng tuyển
@@ -186,7 +238,7 @@ LLM API key nhập trong giao diện được lưu trong SecretStore dưới tê
 Tự động gửi không hỏi: đặt `autoSubmit: true` trong `config.json` hoặc dùng cờ `--auto-submit` (chỉ khi bạn thực sự muốn).
 Bỏ qua giới hạn chống gửi lại sau khi đã click: chỉ dùng `--allow-resubmit` sau khi bạn đã tự kiểm tra website là đơn chưa được gửi.
 
-## 7. Trạng thái ứng tuyển
+## 8. Trạng thái ứng tuyển
 
 | Trạng thái | Ý nghĩa |
 |---|---|
@@ -197,21 +249,21 @@ Bỏ qua giới hạn chống gửi lại sau khi đã click: chỉ dùng `--all
 | Requires Action | Cần bạn xử lý: đăng nhập, CAPTCHA, thiếu thông tin, dry-run, chưa xác nhận được sau khi click, cần xác nhận gửi |
 | Skipped | Bạn bỏ qua hoặc trùng lặp |
 
-## 8. Lưu trữ & bảo mật
+## 9. Lưu trữ & bảo mật
 
 | Đường dẫn | Nội dung & quyền |
 |---|---|
 | `~/.personal-job-agent/sync/snapshot.json` (0600) | Snapshot một chiều từ website: tài khoản, hồ sơ/kỹ năng, danh sách việc công khai ACTIVE kèm JD, metadata CV/resume. Có thể chứa dữ liệu cá nhân — không chia sẻ. |
 | `~/.personal-job-agent/sync/objects/<ownerUserId>/` (0600, dir 0700) | PDF CV đã tải từ website (CV base gốc, PDF resume hiện hành); đường dẫn object key được kiểm tra thuộc đúng owner, chống path traversal. |
 | `~/.personal-job-agent/state.json` (0600) | Hàng đợi, lịch sử, evidence/screenshot path (không chứa mật khẩu/token). |
-| `~/.personal-job-agent/firefox-profile/` (0700) | Cookie/phiên đăng nhập của Firefox; không chia sẻ thư mục này. |
+| `~/.personal-job-agent/firefox-profile/`, `chrome-profile/`, `brave-profile/` (0700) | Cookie/phiên đăng nhập riêng của từng trình duyệt (profile chuẩn; profile mới 0700); không dùng chung giữa các trình duyệt. Không chia sẻ các thư mục này. |
 | `~/.personal-job-agent/secrets.json` + `secret.key` (0600) | Secret mã hoá AES-256-GCM: `llm_api_key` và token đồng bộ `site_sync_token` (`job-agent secrets set <name> <value>` hoặc nhập trong Cài đặt của giao diện). Secret **không** được gửi vào prompt LLM; giá trị không bao giờ trả lại qua API giao diện. |
 | `~/.personal-job-agent/proofs/` (0600) | Ảnh chụp bằng chứng sau khi gửi. |
 | `~/.personal-job-agent/logs/` | Trace chỉ bật khi `--dry-run` hoặc `JOB_AGENT_TRACE=1`, đã redact secret/token/cookie. |
 | `~/.personal-job-agent/answers.json` | Câu trả lời bổ sung cho form (không phải secret). |
 | `~/.personal-job-agent/profile.local.json` (0600) | Phần hồ sơ cơ bản người dùng tự sửa trên máy (họ tên, email, điện thoại, địa điểm, headline, website, mục tiêu); **chỉ cục bộ**, không đồng bộ lên website và không bị ghi đè khi sync. |
-| `~/.personal-job-agent/browser-logins.json` (0600) | Trạng thái đăng nhập thành công gần nhất theo từng nền tảng (tên cookie phát hiện được, thời điểm; không lưu giá trị cookie). |
-| `~/.personal-job-agent/config.json` (0600) | Cấu hình không bí mật (`siteUrl`, `syncTtlMinutes`, LLM model/baseUrl được phép, giới hạn, cờ mặc định). Không chứa token. |
+| `~/.personal-job-agent/browser-logins.json` (0600) | Trạng thái đăng nhập thành công gần nhất theo từng nền tảng, lưu riêng cho từng trình duyệt (schema v2: `browsers.firefox/chrome/brave.platforms`; file v1 cũ đọc như của Firefox). Chỉ lưu tên cookie phát hiện được và thời điểm; không lưu giá trị cookie. |
+| `~/.personal-job-agent/config.json` (0600) | Cấu hình không bí mật (`siteUrl`, `syncTtlMinutes`, `browser` (`engine`, `executablePath`), LLM model/baseUrl được phép, giới hạn, cờ mặc định). Không chứa token. |
 
 Đăng xuất (`account logout` hoặc nút **Đăng xuất**) thu hồi token trên website (best effort), xoá `site_sync_token` khỏi SecretStore và xoá toàn bộ thư mục `sync/`. Con người có thể đăng xuất và đăng nhập lại bất cứ lúc nào; token sống 90 ngày, không có refresh token.
 
@@ -227,7 +279,7 @@ Giao diện cục bộ chỉ nghe `127.0.0.1`, xác thực bằng token ngẫu n
 
 Tool không ghi mật khẩu/cookie/token vào log, không click/solve CAPTCHA, không vượt MFA/OTP, không tự tạo tài khoản, không đọc email.
 
-## 9. Giới hạn chính
+## 10. Giới hạn chính
 
 - **Một chiều website → tool**: không ghi ngược trạng thái ứng tuyển/CV/hồ sơ lên website; tracking vẫn nằm trong `state.json` của tool.
 - **Không có private jobs hay tailored drafts**: chỉ đồng bộ tin công khai `ACTIVE` và CV/hồ sơ/resume hiện có; "hồ sơ ứng tuyển may đo" không được đồng bộ (có thể truyền `--cv <pdf>` nếu muốn dùng bản đã xuất).
@@ -235,9 +287,10 @@ Tool không ghi mật khẩu/cookie/token vào log, không click/solve CAPTCHA, 
 - **Token 90 ngày, không refresh**: hết hạn/bị thu hồi thì phải đăng nhập lại; đăng xuất xoá cache nên cần đồng bộ lại.
 - **Chỉ hỗ trợ redirect loopback**: không đăng nhập từ thiết bị từ xa; cần website truy cập được từ máy lần đầu để đăng nhập/đồng bộ.
 - **Không đọc PostgreSQL**: không còn `DATABASE_URL`/`JOB_AGENT_OWNER_EMAIL`/`JOB_AGENT_OWNER_ID`; nếu chưa đồng bộ, các lệnh cần dữ liệu sẽ yêu cầu đăng nhập/đồng bộ trước.
+- **Chọn trình duyệt**: chỉ hỗ trợ Playwright Firefox (mặc định) và Google Chrome/Brave cài trên hệ thống; không kèm Chromium bundle, không hỗ trợ Edge/Opera/Safari, không tự fallback sang trình duyệt khác khi trình duyệt đã chọn thiếu/hỏng. Mỗi trình duyệt có profile và trạng thái đăng nhập riêng nên khi đổi trình duyệt phải đăng nhập lại thủ công từng nền tảng.
 - Các giới hạn khác về nền tảng tuyển dụng, CAPTCHA/MFA, chất lượng LLM và giao diện xem `docs/job-agent/06-changes-and-limitations.md`.
 
-## 10. Phát triển & kiểm thử
+## 11. Phát triển & kiểm thử
 
 ```bash
 cd job-agent
@@ -245,4 +298,4 @@ npm run typecheck
 npm test
 ```
 
-Bộ test gồm unit test cho store/secrets/matching/llm/adapters/form engine/submit/apply; test đồng bộ website (`website-sync.test.ts` với HTTP server giả lập: PKCE, đổi code, phân trang, tải CV, 401 giữ snapshot cũ, revoke), `sync-store.test.ts`, `snapshot-gateway.test.ts`, config strict; test CLI `account login/status/sync/logout` và `doctor`; test tích hợp API giao diện (auth token, jobs, queue, settings, account login callback/sync/logout, mã hoá LLM key, luồng apply có xác nhận/hủy/bằng chứng) và test tích hợp Firefox thật với form local (upload CV, submit, xác nhận, screenshot, cookie persistence). Phía website có test cho service/routes/connect page/safe-return-to. Xem `docs/job-agent/05-test-report.md` (báo cáo ngày 2026-12-18 cho nền tảng 1.1.0) và `docs/job-agent/06-changes-and-limitations.md`.
+Bộ test gồm unit test cho store/secrets/matching/llm/adapters/form engine/submit/apply; test đồng bộ website (`website-sync.test.ts` với HTTP server giả lập: PKCE, đổi code, phân trang, tải CV, 401 giữ snapshot cũ, revoke), `sync-store.test.ts`, `snapshot-gateway.test.ts`, config strict; test CLI `account login/status/sync/logout` và `doctor`; test tích hợp API giao diện (auth token, jobs, queue, settings, account login callback/sync/logout, mã hoá LLM key, luồng apply có xác nhận/hủy/bằng chứng) và test tích hợp Firefox thật với form local (upload CV, submit, xác nhận, screenshot, cookie persistence); test chọn trình duyệt (cấu hình/env `browser`, resolver tự phát hiện/đường dẫn thủ công cho Chrome/Brave, `BrowserSession`, profile riêng, `browser-logins.json` v2 theo engine, API Cài đặt Trình duyệt, doctor). Phía website có test cho service/routes/connect page/safe-return-to. Xem `docs/job-agent/05-test-report.md` (báo cáo ngày 2026-12-18 cho nền tảng 1.1.0) và `docs/job-agent/06-changes-and-limitations.md`.
