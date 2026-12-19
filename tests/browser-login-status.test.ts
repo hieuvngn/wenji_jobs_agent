@@ -52,48 +52,54 @@ describe("browser login status", () => {
     expect(isAuthCookieName("_ITViec_session")).toBe(true);
   });
 
-  it("persists platform login success atomically with 0600 permissions", () => {
+  it("persists per-engine login status with v2 schema and migrates v1 for firefox", () => {
     const home = makeTempDir();
-    expect(loadBrowserLoginStatus(home)).toEqual({});
+    const legacy = {
+      version: 1,
+      platforms: {
+        itviec: {
+          platform: "itviec",
+          platformLabel: "ITviec",
+          loggedInAt: "2026-12-19T11:00:00.000Z",
+          cookieNames: ["_ITViec_session"],
+        },
+      },
+    };
+    fs.writeFileSync(browserLoginStatusPath(home), JSON.stringify(legacy));
+    expect(loadBrowserLoginStatus(home, "firefox").itviec?.platformLabel).toBe("ITviec");
+    expect(loadBrowserLoginStatus(home, "chrome")).toEqual({});
+
     const saved = markPlatformLoggedIn(
       home,
+      "chrome",
       "itviec",
       "ITviec",
       ["_ITViec_session", "_ITViec_session"],
-      new Date("2026-12-19T11:00:00.000Z"),
+      new Date("2026-12-19T12:00:00.000Z"),
     );
-    expect(saved).toMatchObject({
-      platform: "itviec",
-      platformLabel: "ITviec",
-      loggedInAt: "2026-12-19T11:00:00.000Z",
-      cookieNames: ["_ITViec_session"],
-    });
-    const filePath = browserLoginStatusPath(home);
-    expect(fs.existsSync(filePath)).toBe(true);
-    expect(fs.statSync(filePath).mode & 0o777).toBe(0o600);
-    expect(JSON.parse(fs.readFileSync(filePath, "utf8")).platforms.itviec.cookieNames).toEqual([
-      "_ITViec_session",
-    ]);
-    expect(loadBrowserLoginStatus(home).itviec?.loggedInAt).toBe("2026-12-19T11:00:00.000Z");
-
-    fs.writeFileSync(filePath, "{bad-json");
-    expect(loadBrowserLoginStatus(home)).toEqual({});
-  });
-
-  it("removes only the logged-out platform and keeps the rest", () => {
-    const home = makeTempDir();
-    expect(platformCookieHosts(adapterById("itviec")!)).toEqual(["itviec.com"]);
-    markPlatformLoggedIn(home, "itviec", "ITviec", ["_ITViec_session"], new Date("2026-12-19T11:00:00.000Z"));
-    markPlatformLoggedIn(home, "123job", "123Job", ["123job_auth"], new Date("2026-12-19T12:00:00.000Z"));
-
-    expect(removePlatformLogin(home, "itviec")).toBe(true);
-    const remaining = loadBrowserLoginStatus(home);
-    expect(remaining.itviec).toBeUndefined();
-    expect(remaining["123job"]?.platformLabel).toBe("123Job");
+    expect(saved).toMatchObject({ platform: "itviec", platformLabel: "ITviec", cookieNames: ["_ITViec_session"] });
+    const file = JSON.parse(fs.readFileSync(browserLoginStatusPath(home), "utf8"));
+    expect(file.version).toBe(2);
+    expect(file.browsers.firefox.platforms.itviec.platformLabel).toBe("ITviec");
+    expect(file.browsers.chrome.platforms.itviec.loggedInAt).toBe("2026-12-19T12:00:00.000Z");
+    expect(file.browsers.brave.platforms).toEqual({});
     expect(fs.statSync(browserLoginStatusPath(home)).mode & 0o777).toBe(0o600);
 
-    expect(removePlatformLogin(home, "itviec")).toBe(false);
-    expect(removePlatformLogin(home, "123job")).toBe(true);
-    expect(loadBrowserLoginStatus(home)).toEqual({});
+    fs.writeFileSync(browserLoginStatusPath(home), "{bad-json");
+    expect(loadBrowserLoginStatus(home, "firefox")).toEqual({});
+  });
+
+  it("removes only the requested engine/platform and keeps other engines intact", () => {
+    const home = makeTempDir();
+    expect(platformCookieHosts(adapterById("itviec")!)).toEqual(["itviec.com"]);
+    markPlatformLoggedIn(home, "firefox", "itviec", "ITviec", ["_ITViec_session"]);
+    markPlatformLoggedIn(home, "chrome", "itviec", "ITviec", ["_ITViec_session"]);
+    markPlatformLoggedIn(home, "brave", "123job", "123Job", ["123job_auth"]);
+    expect(removePlatformLogin(home, "chrome", "itviec")).toBe(true);
+    expect(loadBrowserLoginStatus(home, "chrome").itviec).toBeUndefined();
+    expect(loadBrowserLoginStatus(home, "firefox").itviec?.platformLabel).toBe("ITviec");
+    expect(loadBrowserLoginStatus(home, "brave")["123job"]?.platformLabel).toBe("123Job");
+    expect(fs.statSync(browserLoginStatusPath(home)).mode & 0o777).toBe(0o600);
+    expect(removePlatformLogin(home, "chrome", "itviec")).toBe(false);
   });
 });

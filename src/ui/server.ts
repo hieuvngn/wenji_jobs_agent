@@ -32,7 +32,7 @@ import {
   runSync,
   type AccountStatus,
 } from "../integration/website-sync";
-import { LLM_API_FORMATS, LLM_PROVIDERS } from "../types";
+import { LLM_API_FORMATS, LLM_PROVIDERS, type BrowserEngine } from "../types";
 import * as service from "./service";
 
 const DEFAULT_PORT = 4310;
@@ -123,6 +123,7 @@ type RunRecord = Omit<UiRunSnapshot, "pendingConfirm"> & {
 
 type ManualBrowserInfo = {
   active: boolean;
+  engine: BrowserEngine;
   mode: "login" | "job";
   platform: string | null;
   platformLabel: string;
@@ -782,7 +783,7 @@ export class UiApp implements UiHost {
     const adapter = adapterById(info.platform);
     if (!adapter) return null;
     if (info.loginDetected && info.loggedInAt) {
-      return loadBrowserLoginStatus(this.ctx.config.homeDir)[adapter.id] ?? null;
+      return loadBrowserLoginStatus(this.ctx.config.homeDir, info.engine)[adapter.id] ?? null;
     }
     let cookies: Array<{ name: string; domain: string; value: string }>;
     try {
@@ -793,7 +794,8 @@ export class UiApp implements UiHost {
     if (this.manualBrowser !== browser || this.manualInfo !== info) return null;
     const names = detectLoginCookies(adapter, cookies);
     if (names.length === 0) return null;
-    const record = markPlatformLoggedIn(this.ctx.config.homeDir, adapter.id, adapter.label, names);
+    const engine = info.engine;
+    const record = markPlatformLoggedIn(this.ctx.config.homeDir, engine, adapter.id, adapter.label, names);
     this.manualInfo = { ...info, loginDetected: true, loggedInAt: record.loggedInAt };
     this.stopManualLoginWatch();
     this.emit("browser", this.getManualBrowserInfo());
@@ -839,6 +841,7 @@ export class UiApp implements UiHost {
     const hosts = platformCookieHosts(adapter);
     let cookiesCleared = 0;
     const manualBrowser = this.manualBrowser;
+    const engine = manualBrowser ? (this.manualInfo?.engine ?? this.ctx.config.browser.engine) : this.ctx.config.browser.engine;
     if (manualBrowser) {
       cookiesCleared = await manualBrowser.clearCookiesForHosts(hosts);
       const info = this.manualInfo;
@@ -867,13 +870,13 @@ export class UiApp implements UiHost {
         await browser.close().catch(() => undefined);
       }
     }
-    removePlatformLogin(this.ctx.config.homeDir, adapter.id);
+    removePlatformLogin(this.ctx.config.homeDir, engine, adapter.id);
     this.emit("refresh", { scope: "platform-logout" });
     return {
       platform: adapter.id,
       platformLabel: adapter.label,
       cookiesCleared,
-      browserLogins: loadBrowserLoginStatus(this.ctx.config.homeDir),
+      browserLogins: loadBrowserLoginStatus(this.ctx.config.homeDir, this.ctx.config.browser.engine),
       browser: this.getManualBrowserInfo(),
     };
   }
@@ -897,8 +900,10 @@ export class UiApp implements UiHost {
     });
     try {
       const page = await browser.goto(url);
+      const engine = this.ctx.config.browser.engine;
       const info: ManualBrowserInfo = {
         active: true,
+        engine,
         mode,
         platform,
         platformLabel,
@@ -1020,7 +1025,7 @@ export class UiApp implements UiHost {
       cvFiles: service.listCvFiles(ctx.config.cvDir),
       run: this.runManager.snapshot(),
       browser: this.getManualBrowserInfo(),
-      browserLogins: loadBrowserLoginStatus(ctx.config.homeDir),
+      browserLogins: loadBrowserLoginStatus(ctx.config.homeDir, ctx.config.browser.engine),
     };
   }
 
@@ -1433,7 +1438,7 @@ export class UiApp implements UiHost {
     if (pathname === "/api/browser/login") {
       if (typeof body.platform !== "string" || !body.platform.trim()) throw new ConfigError("platform is required.");
       const info = await this.openManualLogin(body.platform.trim());
-      const login = info.platform ? (loadBrowserLoginStatus(this.ctx.config.homeDir)[info.platform] ?? null) : null;
+      const login = info.platform ? (loadBrowserLoginStatus(this.ctx.config.homeDir, info.engine)[info.platform] ?? null) : null;
       sendJson(res, 200, { browser: info, login });
       return;
     }

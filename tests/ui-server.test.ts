@@ -458,20 +458,35 @@ describe("standalone local UI server", () => {
     expect(after.profile.targetRole).toBe("Kế toán");
   });
 
-  it("returns persisted browser login success in overview", async () => {
+  it("returns persisted browser login success for the current engine in overview", async () => {
     await startHarness();
     const filePath = path.join(home, "browser-logins.json");
     fs.writeFileSync(
       filePath,
       JSON.stringify({
-        version: 1,
-        platforms: {
-          itviec: {
-            platform: "itviec",
-            platformLabel: "ITviec",
-            loggedInAt: "2026-12-19T11:00:00.000Z",
-            cookieNames: ["_ITViec_session"],
+        version: 2,
+        browsers: {
+          firefox: {
+            platforms: {
+              itviec: {
+                platform: "itviec",
+                platformLabel: "ITviec",
+                loggedInAt: "2026-12-19T11:00:00.000Z",
+                cookieNames: ["_ITViec_session"],
+              },
+            },
           },
+          chrome: {
+            platforms: {
+              "123job": {
+                platform: "123job",
+                platformLabel: "123Job",
+                loggedInAt: "2026-12-19T12:00:00.000Z",
+                cookieNames: ["123job_auth"],
+              },
+            },
+          },
+          brave: { platforms: {} },
         },
       }),
     );
@@ -480,6 +495,7 @@ describe("standalone local UI server", () => {
     };
     expect(overview.browserLogins.itviec?.platformLabel).toBe("ITviec");
     expect(overview.browserLogins.itviec?.loggedInAt).toBe("2026-12-19T11:00:00.000Z");
+    expect(overview.browserLogins["123job"]).toBeUndefined();
   });
 
   it("logs out a platform, clears its cookies and keeps other platform logins", async () => {
@@ -507,20 +523,35 @@ describe("standalone local UI server", () => {
     fs.writeFileSync(
       filePath,
       JSON.stringify({
-        version: 1,
-        platforms: {
-          itviec: {
-            platform: "itviec",
-            platformLabel: "ITviec",
-            loggedInAt: "2026-12-19T11:00:00.000Z",
-            cookieNames: ["_ITViec_session"],
+        version: 2,
+        browsers: {
+          firefox: {
+            platforms: {
+              itviec: {
+                platform: "itviec",
+                platformLabel: "ITviec",
+                loggedInAt: "2026-12-19T11:00:00.000Z",
+                cookieNames: ["_ITViec_session"],
+              },
+              "123job": {
+                platform: "123job",
+                platformLabel: "123Job",
+                loggedInAt: "2026-12-19T12:00:00.000Z",
+                cookieNames: ["123job_auth"],
+              },
+            },
           },
-          "123job": {
-            platform: "123job",
-            platformLabel: "123Job",
-            loggedInAt: "2026-12-19T12:00:00.000Z",
-            cookieNames: ["123job_auth"],
+          chrome: {
+            platforms: {
+              itviec: {
+                platform: "itviec",
+                platformLabel: "ITviec",
+                loggedInAt: "2026-12-19T13:00:00.000Z",
+                cookieNames: ["_ITViec_session"],
+              },
+            },
           },
+          brave: { platforms: {} },
         },
       }),
     );
@@ -543,10 +574,14 @@ describe("standalone local UI server", () => {
       browser: null,
     });
     expect(clearedHosts).toEqual([["itviec.com"]]);
-    expect(launches[0]?.headless).toBe(true);
+    expect(launches[0]).toMatchObject({ engine: "firefox", headless: true });
+    expect(launches[0]?.profileDir.endsWith(`${path.sep}firefox-profile`)).toBe(true);
     expect(closed).toBe(true);
     expect(Object.keys(data.browserLogins)).toEqual(["123job"]);
-    expect(Object.keys(JSON.parse(fs.readFileSync(filePath, "utf8")).platforms)).toEqual(["123job"]);
+    const file = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    expect(file.version).toBe(2);
+    expect(Object.keys(file.browsers.firefox.platforms)).toEqual(["123job"]);
+    expect(Object.keys(file.browsers.chrome.platforms)).toEqual(["itviec"]);
 
     const overview = (await (await api("/api/overview")).json()) as {
       browserLogins: Record<string, { platformLabel: string }>;
@@ -556,6 +591,126 @@ describe("standalone local UI server", () => {
 
     expect((await api("/api/browser/logout", { method: "POST", body: { platform: "missing" } })).status).toBe(400);
     expect((await api("/api/browser/logout", { method: "POST", body: {}, token: null })).status).toBe(401);
+  });
+
+  it("uses the configured chrome browser for manual logout and status views", async () => {
+    const launches: BrowserOpenOptions[] = [];
+    const fakeBrowser = {
+      clearCookiesForHosts: async () => 1,
+      close: async () => undefined,
+      context: {},
+      goto: async () => ({ status: 200, url: "https://itviec.com/sign_in", title: "ITviec" }),
+    } as unknown as BrowserSession;
+    await startHarness({
+      env: {
+        JOB_AGENT_BROWSER: "chrome",
+        JOB_AGENT_BROWSER_EXECUTABLE_PATH: "/bin/true",
+      },
+      launchBrowser: async (options) => {
+        launches.push(options);
+        return fakeBrowser;
+      },
+    });
+    const filePath = path.join(home, "browser-logins.json");
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({
+        version: 2,
+        browsers: {
+          firefox: {
+            platforms: {
+              itviec: {
+                platform: "itviec",
+                platformLabel: "ITviec",
+                loggedInAt: "2026-12-19T11:00:00.000Z",
+                cookieNames: ["_ITViec_session"],
+              },
+            },
+          },
+          chrome: {
+            platforms: {
+              itviec: {
+                platform: "itviec",
+                platformLabel: "ITviec",
+                loggedInAt: "2026-12-19T11:30:00.000Z",
+                cookieNames: ["_ITViec_session"],
+              },
+              "123job": {
+                platform: "123job",
+                platformLabel: "123Job",
+                loggedInAt: "2026-12-19T12:00:00.000Z",
+                cookieNames: ["123job_auth"],
+              },
+            },
+          },
+          brave: { platforms: {} },
+        },
+      }),
+    );
+
+    const logout = await api("/api/browser/logout", { method: "POST", body: { platform: "itviec" } });
+    expect(logout.status).toBe(200);
+    const data = (await logout.json()) as { browserLogins: Record<string, { platformLabel: string }> };
+    expect(launches[0]).toMatchObject({ engine: "chrome", headless: true });
+    expect(launches[0]?.profileDir.endsWith(`${path.sep}chrome-profile`)).toBe(true);
+    expect(launches[0]?.executablePath).toBe("/bin/true");
+    expect(Object.keys(data.browserLogins)).toEqual(["123job"]);
+
+    const file = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    expect(Object.keys(file.browsers.chrome.platforms)).toEqual(["123job"]);
+    expect(Object.keys(file.browsers.firefox.platforms)).toEqual(["itviec"]);
+
+    const overview = (await (await api("/api/overview")).json()) as {
+      browserLogins: Record<string, { platformLabel: string }>;
+    };
+    expect(overview.browserLogins.itviec).toBeUndefined();
+    expect(overview.browserLogins["123job"]?.platformLabel).toBe("123Job");
+  });
+
+  it("records manual browser logins under the configured engine", async () => {
+    const page = {
+      url: "https://itviec.com/sign_in",
+      title: "ITviec",
+      on: () => undefined,
+    };
+    const fakeBrowser = {
+      goto: async () => page,
+      context: {
+        pages: () => [page],
+        on: () => undefined,
+        cookies: async () => [{ name: "_ITViec_session", domain: "itviec.com", value: "session" }],
+      },
+      close: async () => undefined,
+    } as unknown as BrowserSession;
+    await startHarness({
+      env: {
+        JOB_AGENT_BROWSER: "chrome",
+        JOB_AGENT_BROWSER_EXECUTABLE_PATH: "/bin/true",
+      },
+      launchBrowser: async () => fakeBrowser,
+    });
+
+    const login = await api("/api/browser/login", { method: "POST", body: { platform: "itviec" } });
+    expect(login.status).toBe(200);
+    const data = (await login.json()) as {
+      browser: { engine: string; platform: string; loginDetected?: boolean };
+      login: { platformLabel: string; cookieNames: string[] } | null;
+    };
+    expect(data.browser).toMatchObject({ engine: "chrome", platform: "itviec", loginDetected: true });
+    expect(data.login?.platformLabel).toBe("ITviec");
+    expect(data.login?.cookieNames).toEqual(["_ITViec_session"]);
+
+    const file = JSON.parse(fs.readFileSync(path.join(home, "browser-logins.json"), "utf8"));
+    expect(file.version).toBe(2);
+    expect(Object.keys(file.browsers.chrome.platforms)).toEqual(["itviec"]);
+    expect(file.browsers.firefox.platforms).toEqual({});
+
+    const overview = (await (await api("/api/overview")).json()) as {
+      browserLogins: Record<string, { platformLabel: string }>;
+    };
+    expect(overview.browserLogins.itviec?.platformLabel).toBe("ITviec");
+
+    await api("/api/browser/close", { method: "POST", body: {} });
   });
 
   it("serves CV previews in Settings for the current CV and uploaded PDF files", async () => {
