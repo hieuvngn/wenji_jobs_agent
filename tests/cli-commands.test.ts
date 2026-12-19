@@ -196,6 +196,9 @@ describe("inspection commands", () => {
       expect(offlineReport.checks.map((check: { name: string }) => check.name)).toContain("site");
       const accountWarn = offlineReport.checks.find((check: { name: string }) => check.name === "account");
       expect(accountWarn.status).toBe("warn");
+      const checks = offlineReport.checks as Array<{ name: string; status: string; detail: string }>;
+      expect(checks.map((check) => check.name)).toEqual(expect.arrayContaining(["browser", "firefox", "chrome", "brave"]));
+      expect(checks.find((check) => check.name === "browser")?.detail).toContain("Firefox");
 
       outLines.length = 0;
       expect(await platformsCommand(ctx)).toBe(0);
@@ -206,6 +209,23 @@ describe("inspection commands", () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+
+  it("doctor fails when the selected browser is not available", async () => {
+    const { ctx, outLines } = makeContext(new FakeGateway([makeJob()]), {
+      env: {
+        JOB_AGENT_SITE_URL: "http://127.0.0.1:1",
+        JOB_AGENT_BROWSER: "chrome",
+        JOB_AGENT_BROWSER_EXECUTABLE_PATH: "/definitely/missing/chrome",
+      },
+      json: true,
+    });
+    expect(await doctorCommand(ctx)).toBe(1);
+    const report = JSON.parse(outLines[0]!);
+    expect(report.ok).toBe(false);
+    const browser = report.checks.find((check: { name: string }) => check.name === "browser");
+    expect(browser?.status).toBe("fail");
+    expect(browser?.detail).toContain("Chrome");
   });
 });
 

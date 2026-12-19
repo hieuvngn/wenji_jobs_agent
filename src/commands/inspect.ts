@@ -8,7 +8,9 @@ import { loadAnswers, setAnswer, unsetAnswer } from "../integration/answers";
 import { prepareCvAttachment } from "../integration/cv";
 import { checkSiteReachable, getAccountStatus } from "../integration/website-sync";
 import { evaluateDeterministic } from "../matching/engine";
-import type { CandidateProfile } from "../types";
+import { browserLabel } from "../browser/session";
+import { resolveBrowserBinary } from "../browser/resolver";
+import { BROWSER_ENGINES, type CandidateProfile } from "../types";
 import {
   formatTable,
   jsonOutput,
@@ -83,6 +85,24 @@ export async function doctorCommand(ctx: CliContext, options: DoctorOptions = {}
     });
   }
 
+  const browserResolution = resolveBrowserBinary(ctx.config.browser.engine, {
+    configuredPath: ctx.config.browser.executablePath,
+  });
+  const browserDetailParts = [
+    `${browserLabel(ctx.config.browser.engine)} (${ctx.config.browser.engine})`,
+    `source=${browserResolution.source ?? "none"}`,
+    `path=${browserResolution.path ?? "—"}`,
+    `profile=${ctx.config.browser.profileDir}`,
+  ];
+  if (browserResolution.invalidManualPath) {
+    browserDetailParts.push(`invalidManualPath=${browserResolution.invalidManualPath}`);
+  }
+  checks.push({
+    name: "browser",
+    status: browserResolution.path ? "ok" : "fail",
+    detail: browserDetailParts.join(", "),
+  });
+
   let firefoxPath = "";
   try {
     firefoxPath = firefox.executablePath();
@@ -96,6 +116,18 @@ export async function doctorCommand(ctx: CliContext, options: DoctorOptions = {}
       name: "firefox",
       status: "fail",
       detail: 'Playwright Firefox is not installed. Run "npx playwright install firefox" in job-agent/.',
+    });
+  }
+
+  for (const engine of BROWSER_ENGINES) {
+    if (engine === "firefox") continue;
+    const auto = resolveBrowserBinary(engine, { configuredPath: null });
+    checks.push({
+      name: engine,
+      status: auto.path ? "ok" : "warn",
+      detail: auto.path
+        ? `${browserLabel(engine)} auto-detected at ${auto.path}`
+        : `${browserLabel(engine)} not detected; install it or set executable path in Settings → Browser.`,
     });
   }
 
