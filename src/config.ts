@@ -5,8 +5,10 @@ import { z } from "zod";
 import { ConfigError } from "./errors";
 import { atomicWriteFile, SecretStore } from "./store/secrets";
 import {
+  BROWSER_ENGINES,
   LLM_API_FORMATS,
   LLM_PROVIDERS,
+  type BrowserEngine,
   type LlmApiFormat,
   type LlmProvider,
   type RuntimeConfig,
@@ -74,6 +76,13 @@ const PROJECT_ENV_KEYS = ["APP_URL"] as const;
 const configFileSchema = z
   .object({
     siteUrl: z.url().optional(),
+    browser: z
+      .object({
+        engine: z.enum(BROWSER_ENGINES).optional(),
+        executablePath: z.string().min(1).optional(),
+      })
+      .strict()
+      .optional(),
     syncTtlMinutes: z.number().int().positive().optional(),
     llm: z
       .object({
@@ -100,6 +109,8 @@ export type ConfigFile = z.infer<typeof configFileSchema>;
 export type ConfigOverrides = {
   homeDir?: string;
   siteUrl?: string;
+  browserEngine?: BrowserEngine;
+  browserExecutablePath?: string;
   dryRun?: boolean;
   autoSubmit?: boolean;
   maxApplicationsPerHour?: number;
@@ -348,6 +359,17 @@ export function loadConfig(overrides: ConfigOverrides = {}): RuntimeConfig {
     DEFAULT_SYNC_TTL_MINUTES;
   const syncDir = path.join(homeDir, "sync");
   const syncObjectsDir = path.join(syncDir, "objects");
+  const browserEngine: BrowserEngine =
+    overrides.browserEngine ??
+    parseEnumValue(env.JOB_AGENT_BROWSER, BROWSER_ENGINES, "JOB_AGENT_BROWSER") ??
+    fileConfig.browser?.engine ??
+    "firefox";
+  const browserExecutablePath =
+    overrides.browserExecutablePath?.trim() ||
+    env.JOB_AGENT_BROWSER_EXECUTABLE_PATH?.trim() ||
+    fileConfig.browser?.executablePath ||
+    null;
+  const browserProfile = browserProfileDir(homeDir, browserEngine);
 
   return {
     repoRoot: root,
@@ -357,7 +379,11 @@ export function loadConfig(overrides: ConfigOverrides = {}): RuntimeConfig {
     answersPath: path.join(homeDir, "answers.json"),
     secretsPath: path.join(homeDir, "secrets.json"),
     secretKeyPath: path.join(homeDir, "secret.key"),
-    browserProfileDir: path.join(homeDir, "firefox-profile"),
+    browser: {
+      engine: browserEngine,
+      executablePath: browserExecutablePath,
+      profileDir: browserProfile,
+    },
     proofsDir: path.join(homeDir, "proofs"),
     cvDir: path.join(homeDir, "cv"),
     logsDir: path.join(homeDir, "logs"),
@@ -383,6 +409,10 @@ export function loadConfig(overrides: ConfigOverrides = {}): RuntimeConfig {
   };
 }
 
+export function browserProfileDir(homeDir: string, engine: BrowserEngine): string {
+  return path.join(homeDir, `${engine}-profile`);
+}
+
 /** Create tool home directories with owner-only permissions. */
 export function ensureHomeDirs(config: RuntimeConfig): void {
   for (const dir of [
@@ -391,7 +421,7 @@ export function ensureHomeDirs(config: RuntimeConfig): void {
     config.cvDir,
     config.logsDir,
     config.syncDir,
-    config.browserProfileDir,
+    config.browser.profileDir,
     path.dirname(config.statePath),
   ]) {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });

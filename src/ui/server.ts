@@ -855,7 +855,7 @@ export class UiApp implements UiHost {
         }
       }
     } else {
-      const browser = await this.launchBrowser({ profileDir: this.ctx.config.browserProfileDir, headless: true });
+      const browser = await this.launchBrowser({ profileDir: this.ctx.config.browser.profileDir, headless: true });
       try {
         cookiesCleared = await browser.clearCookiesForHosts(hosts);
       } finally {
@@ -883,7 +883,7 @@ export class UiApp implements UiHost {
       throw new ConfigError("Không thể mở Firefox thủ công khi tiến trình ứng tuyển đang chạy. Hãy chờ hoặc bấm Hủy trước.");
     }
     await this.closeManualBrowser();
-    const browser = await this.launchBrowser({ profileDir: this.ctx.config.browserProfileDir });
+    const browser = await this.launchBrowser({ profileDir: this.ctx.config.browser.profileDir });
     try {
       const page = await browser.goto(url);
       const info: ManualBrowserInfo = {

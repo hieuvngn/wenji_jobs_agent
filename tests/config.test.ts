@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ensureHomeDirs, loadConfig, parseEnvFile, writeConfigFile } from "../src/config";
+import { ConfigError } from "../src/errors";
 import { SecretStore } from "../src/store/secrets";
 import { makeTempDir } from "./helpers";
 
@@ -22,7 +23,37 @@ describe("config", () => {
     expect(config.llm.baseUrl).toBe("https://api.openai.com/v1");
     expect(config.llm.model).toBe("gpt-4o-mini");
     expect(config.statePath).toBe(path.join(home, "state.json"));
-    expect(config.browserProfileDir).toBe(path.join(home, "firefox-profile"));
+    expect(config.browser).toEqual({
+      engine: "firefox",
+      executablePath: null,
+      profileDir: path.join(home, "firefox-profile"),
+    });
+  });
+
+  it("loads browser config, env overrides and per-engine profile dirs", () => {
+    const home = makeTempDir();
+    writeConfigFile(home, {
+      browser: { engine: "chrome", executablePath: "/opt/custom/chrome" },
+    });
+    const fromFile = loadConfig({ env: {}, homeDir: home, skipEnvFile: true });
+    expect(fromFile.browser.engine).toBe("chrome");
+    expect(fromFile.browser.executablePath).toBe("/opt/custom/chrome");
+    expect(fromFile.browser.profileDir).toBe(path.join(home, "chrome-profile"));
+
+    const fromEnv = loadConfig({
+      env: {
+        JOB_AGENT_BROWSER: "brave",
+        JOB_AGENT_BROWSER_EXECUTABLE_PATH: "/usr/bin/brave",
+      },
+      homeDir: home,
+      skipEnvFile: true,
+    });
+    expect(fromEnv.browser.engine).toBe("brave");
+    expect(fromEnv.browser.executablePath).toBe("/usr/bin/brave");
+    expect(fromEnv.browser.profileDir).toBe(path.join(home, "brave-profile"));
+    expect(() =>
+      loadConfig({ env: { JOB_AGENT_BROWSER: "safari" }, homeDir: home, skipEnvFile: true }),
+    ).toThrow(ConfigError);
   });
 
   it("loads config.json and lets JOB_AGENT_* env override it", () => {

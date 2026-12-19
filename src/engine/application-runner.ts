@@ -243,7 +243,7 @@ export async function runApplications(
 
   let browser: FirefoxBrowser | null = null;
   try {
-    browser = await (deps.openBrowser ?? FirefoxBrowser.open)({ profileDir: ctx.config.browserProfileDir });
+    browser = await (deps.openBrowser ?? FirefoxBrowser.open)({ profileDir: ctx.config.browser.profileDir });
     for (const [index, target] of capped.entries()) {
       if (options.signal?.aborted) {
         exitCode = 130;

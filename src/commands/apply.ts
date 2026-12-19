@@ -84,7 +84,7 @@ export async function loginCommand(ctx: CliContext, positionals: string[]): Prom
   }
   const url = loginUrlFor(adapter);
   if (!url) throw new ConfigError(`No login URL is known for ${adapter.id}. Use "job-agent open <jobRef>" instead.`);
-  const browser = await FirefoxBrowser.open({ profileDir: ctx.config.browserProfileDir });
+  const browser = await FirefoxBrowser.open({ profileDir: ctx.config.browser.profileDir });
   try {
     const page = await browser.goto(url);
     ctx.info(`Opened ${page.url} in visible Firefox (title: ${page.title || "-"}).`);
@@ -111,7 +111,7 @@ export async function openCommand(ctx: CliContext, positionals: string[]): Promi
     if (job) url = resolveApplyUrl(job, adapterForJob(job));
   }
   if (!url) throw new NotFoundError(`No job found for "${ref}". Use a listing ID from "job-agent jobs list" or a job ref from "job-agent queue".`);
-  const browser = await FirefoxBrowser.open({ profileDir: ctx.config.browserProfileDir });
+  const browser = await FirefoxBrowser.open({ profileDir: ctx.config.browser.profileDir });
   try {
     const page = await browser.goto(url);
     ctx.info(`Opened ${page.url} in visible Firefox (title: ${page.title || "-"}).`);

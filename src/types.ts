@@ -235,6 +235,15 @@ export type StateFile = {
   submissionLog: SubmissionLogEntry[];
 };
 
+export const BROWSER_ENGINES = ["firefox", "chrome", "brave"] as const;
+export type BrowserEngine = (typeof BROWSER_ENGINES)[number];
+
+export type BrowserRuntimeConfig = {
+  engine: BrowserEngine;
+  executablePath: string | null;
+  profileDir: string;
+};
+
 export const LLM_PROVIDERS = ["openai", "anthropic", "google", "custom"] as const;
 export type LlmProvider = (typeof LLM_PROVIDERS)[number];
 
@@ -259,7 +268,7 @@ export type RuntimeConfig = {
   answersPath: string;
   secretsPath: string;
   secretKeyPath: string;
-  browserProfileDir: string;
+  browser: BrowserRuntimeConfig;
   proofsDir: string;
   cvDir: string;
   logsDir: string;
