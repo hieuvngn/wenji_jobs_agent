@@ -89,7 +89,6 @@
     settings: null,
     settingsError: null,
     lastCvAttachment: null,
-    cvPreview: { kind: "auto", id: "", label: "" },
     modal: null,
     pendingAuthorizeUrl: null,
     confirmBusy: false,
@@ -169,14 +168,6 @@
   function apiUrl(path) {
     if (!TOKEN) return path;
     return `${path}${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(TOKEN)}`;
-  }
-
-  function cvPreviewUrl(preview) {
-    const params = new URLSearchParams();
-    if (preview?.kind === "doc" && preview.id) params.set("doc", preview.id);
-    if (preview?.kind === "file" && preview.id) params.set("file", preview.id);
-    const query = params.toString();
-    return apiUrl(`/api/cv/preview${query ? `?${query}` : ""}`);
   }
 
   async function apiFetch(path, options = {}) {
@@ -1553,31 +1544,6 @@
         <div class="hint mt-8">Key được lưu mã hoá AES-256-GCM trong SecretStore của tool; chỉ dùng cho các request tới <span class="mono">${esc(llm.baseUrl || "")}</span> (${esc(providerPreset.label)} · ${esc(formatPreset.label)}). Tool không đọc <span class="mono">LLM_API_KEY</span>/<span class="mono">LLM_BASE_URL</span>/<span class="mono">LLM_MODEL</span> từ <span class="mono">.env</span> của website.</div>
       </section>`;
 
-    const cvPreview = state.cvPreview || { kind: "auto", id: "", label: "" };
-    const cvPreviewSrc = cvPreviewUrl(cvPreview);
-    const cvPreviewTitle =
-      cvPreview.kind === "auto"
-        ? "Xem trước CV hiện tại"
-        : cvPreview.kind === "doc"
-          ? `Xem trước CV: ${cvPreview.label || cvPreview.id}`
-          : `Xem trước tệp CV: ${cvPreview.label || cvPreview.id}`;
-    const cvPreviewAvailable = cvPreview.kind !== "auto" || Boolean(cv.summary && cv.summary !== "none");
-    const cvViewer = `
-      <div id="cv-preview-block" class="divider"></div>
-      <div class="between">
-        <div class="field-label">${esc(cvPreviewTitle)}</div>
-        <div class="row-wrap">
-          ${cvPreview.kind !== "auto" ? `<button type="button" class="btn btn-sm" data-action="cv-preview-current">${icon("file")} CV hiện tại</button>` : ""}
-          ${cvPreviewAvailable ? `<a class="btn btn-sm" href="${esc(cvPreviewSrc)}" target="_blank" rel="noopener noreferrer">${icon("external")} Mở CV trong tab mới</a>` : ""}
-        </div>
-      </div>
-      ${
-        cvPreviewAvailable
-          ? `<iframe src="${esc(cvPreviewSrc)}" title="Xem trước CV" style="width:100%;height:min(55vh,520px);border:1px solid var(--line);border-radius:12px;background:#fff;margin-top:8px"></iframe>
-            <div class="hint mt-8">Nếu trình duyệt không hiển thị PDF trong khung, bấm “Mở CV trong tab mới”.</div>`
-          : `<div class="hint mt-8">Chưa có CV để xem. Hãy đồng bộ tài khoản website hoặc tải lên CV PDF bên dưới.</div>`
-      }`;
-
     const cvSection = `
       <section class="card settings-section">
         <div class="section-head">
@@ -1587,13 +1553,19 @@
           </div>
           <button type="button" class="btn btn-sm" data-action="refresh">${icon("refresh")} Làm mới</button>
         </div>
-        <div class="small"><strong>CV hiện tại:</strong> ${esc(cv.summary || "chưa có")}</div>
+        <div class="between">
+          <div class="small"><strong>CV hiện tại:</strong> ${esc(cv.summary || "chưa có")}</div>
+          ${
+            cv.summary && cv.summary !== "none"
+              ? `<button type="button" class="btn btn-primary btn-sm" data-action="cv-view">${icon("file")} Xem CV</button>`
+              : `<span class="hint">Chưa có CV để xem</span>`
+          }
+        </div>
         ${
           lastAtt
             ? `<div class="evidence-box mt-12"><strong>Đã chuẩn bị:</strong> ${esc(lastAtt.label)} (${esc(lastAtt.kind)}) · sha256 ${esc(String(lastAtt.sha256 || "").slice(0, 16))}…</div>`
             : ""
         }
-        ${cvViewer}
         ${
           (cv.documents || []).length > 0
             ? `<div class="divider"></div><div class="field-label">Tạo PDF từ resume document</div>
@@ -1606,10 +1578,7 @@
                       <div class="list-title">${esc(doc.title || doc.id)}</div>
                       <div class="list-sub">v${esc(String(doc.currentVersion))} · ${esc(doc.language)} · ${esc(doc.templateId)} · cập nhật ${esc(fmtDate(doc.updatedAt))}</div>
                     </div>
-                    <div class="row-wrap">
-                      <button type="button" class="btn btn-sm" data-action="cv-preview" data-kind="doc" data-id="${esc(doc.id)}" data-label="${esc(doc.title || doc.id)}">${icon("file")} Xem PDF</button>
-                      <button type="button" class="btn btn-sm" data-action="cv-doc" data-id="${esc(doc.id)}">Tạo PDF &amp; dùng CV này</button>
-                    </div>
+                    <button type="button" class="btn btn-sm" data-action="cv-doc" data-id="${esc(doc.id)}">Tạo PDF &amp; dùng CV này</button>
                   </div>`,
                   )
                   .join("")}
@@ -1634,7 +1603,6 @@
                   (file) => `
                   <div class="list-item">
                     <div class="list-main"><div class="list-title mono">${esc(file.name)}</div><div class="list-sub">${esc(fmtBytes(file.size))} · ${esc(fmtDate(file.mtime))}</div></div>
-                    <button type="button" class="btn btn-sm" data-action="cv-preview" data-kind="file" data-id="${esc(file.name)}" data-label="${esc(file.name)}">${icon("file")} Xem CV</button>
                   </div>`,
                 )
                 .join("")}</div>`
@@ -1833,6 +1801,32 @@
         return;
       }
       root.innerHTML = renderJobModalHtml(state.modal.data);
+      return;
+    }
+    if (state.modal.type === "cv") {
+      const cvUrl = state.modal.url || apiUrl("/api/cv/preview");
+      const cvLabel = state.modal.label || "CV hiện tại";
+      root.innerHTML = `
+        <div class="modal-backdrop" data-modal-backdrop="1">
+          <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cv-modal-title">
+            <div class="modal-head">
+              <div>
+                <span class="badge no-dot neutral">${icon("file")} CV</span>
+                <h2 id="cv-modal-title" class="mt-8">Xem trước CV</h2>
+                <p>${esc(cvLabel)}</p>
+              </div>
+              <button type="button" class="btn btn-icon btn-ghost" data-action="modal-close" aria-label="Đóng">${icon("x")}</button>
+            </div>
+            <div class="modal-body">
+              <iframe src="${esc(cvUrl)}" title="Xem trước CV" style="width:100%;height:min(55vh,480px);border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
+              <div class="hint">Nếu trình duyệt không hiển thị PDF trong khung, bấm “Mở CV trong tab mới”.</div>
+            </div>
+            <div class="modal-foot">
+              <button type="button" class="btn" data-action="modal-close">Đóng</button>
+              <a class="btn btn-primary" href="${esc(cvUrl)}" target="_blank" rel="noopener noreferrer">${icon("external")} Mở CV trong tab mới</a>
+            </div>
+          </div>
+        </div>`;
       return;
     }
     if (state.modal.type === "proof") {
@@ -2307,20 +2301,13 @@
         });
         return;
       }
-      case "cv-preview": {
-        state.cvPreview = {
-          kind: el.dataset.kind === "file" ? "file" : "doc",
-          id: el.dataset.id || "",
-          label: el.dataset.label || "",
+      case "cv-view": {
+        state.modal = {
+          type: "cv",
+          url: apiUrl("/api/cv/preview"),
+          label: state.settings?.cv?.summary || "CV hiện tại",
         };
-        renderView();
-        document.getElementById("cv-preview-block")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        return;
-      }
-      case "cv-preview-current": {
-        state.cvPreview = { kind: "auto", id: "", label: "" };
-        renderView();
-        document.getElementById("cv-preview-block")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        renderModal();
         return;
       }
       case "cv-doc": {
