@@ -270,7 +270,7 @@
   }
 
   function currentBrowserEngine() {
-    return state.settings?.browser?.engine || state.overview?.browserEngine || state.browser?.engine || "firefox";
+    return state.overview?.browserEngine || state.browser?.engine || state.settings?.browser?.engine || "firefox";
   }
 
   function currentBrowserLabel() {
@@ -1511,7 +1511,7 @@
       <section class="card settings-section" id="browser-settings-section">
         <h2>Trình duyệt</h2>
         <p class="section-desc">Chọn trình duyệt dùng cho đăng nhập thủ công, ứng tuyển và đăng xuất. Mỗi trình duyệt lưu phiên đăng nhập riêng; khi đổi trình duyệt bạn cần đăng nhập lại trong trình duyệt mới.</p>
-        <form id="browser-config-form" class="stack">
+        <form id="browser-config-form" class="stack" data-saved-engine="${esc(browserEngine)}" data-configured-path="${esc(browser.configuredPath || "")}">
           <div class="form-grid">
             <div class="field">
               <label for="cfg-browser-engine">Trình duyệt sử dụng</label>
@@ -1521,7 +1521,7 @@
             </div>
             <div class="field span-2" id="cfg-browser-path-field" ${browserEngine === "firefox" ? "hidden" : ""}>
               <label for="cfg-browser-path">Đường dẫn thực thi (tùy chọn)</label>
-              <input id="cfg-browser-path" name="browserExecutablePath" class="input" type="text" value="${esc(browser.configuredPath || "")}" placeholder="${esc(detected[browserEngine]?.path || "/path/to/chrome-or-brave")}" />
+              <input id="cfg-browser-path" name="browserExecutablePath" class="input" type="text" value="${esc(browserEngine === "firefox" ? "" : browser.configuredPath || "")}" placeholder="${esc(browserEngine === "firefox" ? "" : detected[browserEngine]?.path || "/path/to/chrome-or-brave")}" />
               <div class="hint">Để trống để tự động phát hiện. Hỗ trợ <span class="mono">~</span>. Chỉ áp dụng cho Chrome/Brave.</div>
             </div>
           </div>
@@ -2566,9 +2566,10 @@
     }
     if (form.id === "browser-config-form") {
       const values = Object.fromEntries(new FormData(form).entries());
+      const browserEngine = String(values.browserEngine ?? "firefox");
       const body = {
-        browserEngine: String(values.browserEngine ?? "firefox"),
-        browserExecutablePath: String(values.browserExecutablePath ?? "").trim(),
+        browserEngine,
+        browserExecutablePath: browserEngine === "firefox" ? "" : String(values.browserExecutablePath ?? "").trim(),
       };
       const submit = form.querySelector('button[type="submit"]');
       if (submit) submit.disabled = true;
@@ -2887,7 +2888,16 @@
       return;
     }
     if (target.id === "cfg-browser-engine" && target instanceof HTMLSelectElement) {
+      const form = target.form;
       const pathField = document.getElementById("cfg-browser-path-field");
+      const pathInput = document.getElementById("cfg-browser-path");
+      const savedEngine = form?.dataset.savedEngine || state.settings?.browser?.engine || "firefox";
+      const savedPath = form?.dataset.configuredPath ?? state.settings?.browser?.configuredPath ?? "";
+      const detected = state.settings?.browser?.detected || {};
+      if (pathInput instanceof HTMLInputElement) {
+        pathInput.value = target.value === "firefox" ? "" : target.value === savedEngine ? savedPath : "";
+        pathInput.placeholder = target.value === "firefox" ? "" : detected[target.value]?.path || "/path/to/chrome-or-brave";
+      }
       if (pathField instanceof HTMLElement) pathField.hidden = target.value === "firefox";
       return;
     }
