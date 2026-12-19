@@ -841,7 +841,7 @@ export class UiApp implements UiHost {
     const hosts = platformCookieHosts(adapter);
     let cookiesCleared = 0;
     const manualBrowser = this.manualBrowser;
-    const engine = manualBrowser ? (this.manualInfo?.engine ?? this.ctx.config.browser.engine) : this.ctx.config.browser.engine;
+    const engine = manualBrowser?.engine ?? this.ctx.config.browser.engine;
     if (manualBrowser) {
       cookiesCleared = await manualBrowser.clearCookiesForHosts(hosts);
       const info = this.manualInfo;
@@ -900,10 +900,9 @@ export class UiApp implements UiHost {
     });
     try {
       const page = await browser.goto(url);
-      const engine = this.ctx.config.browser.engine;
       const info: ManualBrowserInfo = {
         active: true,
-        engine,
+        engine: browser.engine,
         mode,
         platform,
         platformLabel,

@@ -674,6 +674,7 @@ describe("standalone local UI server", () => {
       on: () => undefined,
     };
     const fakeBrowser = {
+      engine: "chrome",
       goto: async () => page,
       context: {
         pages: () => [page],
@@ -709,6 +710,48 @@ describe("standalone local UI server", () => {
       browserLogins: Record<string, { platformLabel: string }>;
     };
     expect(overview.browserLogins.itviec?.platformLabel).toBe("ITviec");
+
+    await api("/api/browser/close", { method: "POST", body: {} });
+  });
+
+  it("uses the launched session engine for manual login state when config changes", async () => {
+    const page = {
+      url: "https://itviec.com/sign_in",
+      title: "ITviec",
+      on: () => undefined,
+    };
+    const fakeBrowser = {
+      engine: "chrome",
+      goto: async () => page,
+      context: {
+        pages: () => [page],
+        on: () => undefined,
+        cookies: async () => [{ name: "_ITViec_session", domain: "itviec.com", value: "session" }],
+      },
+      close: async () => undefined,
+    } as unknown as BrowserSession;
+    await startHarness({
+      env: {
+        JOB_AGENT_BROWSER: "firefox",
+        JOB_AGENT_BROWSER_EXECUTABLE_PATH: "/bin/true",
+      },
+      launchBrowser: async () => fakeBrowser,
+    });
+
+    const login = await api("/api/browser/login", { method: "POST", body: { platform: "itviec" } });
+    expect(login.status).toBe(200);
+    const data = (await login.json()) as { browser: { engine: string }; login: { platformLabel: string } | null };
+    expect(data.browser.engine).toBe("chrome");
+    expect(data.login?.platformLabel).toBe("ITviec");
+
+    const file = JSON.parse(fs.readFileSync(path.join(home, "browser-logins.json"), "utf8"));
+    expect(Object.keys(file.browsers.chrome.platforms)).toEqual(["itviec"]);
+    expect(file.browsers.firefox.platforms).toEqual({});
+
+    const overview = (await (await api("/api/overview")).json()) as {
+      browserLogins: Record<string, { platformLabel: string }>;
+    };
+    expect(overview.browserLogins).toEqual({});
 
     await api("/api/browser/close", { method: "POST", body: {} });
   });
