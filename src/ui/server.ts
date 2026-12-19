@@ -5,12 +5,15 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { ZodError } from "zod";
 import { adapterById, adapterForJob, listAdapters, loginUrlFor, resolveApplyUrl } from "../adapters/registry";
-import { FirefoxBrowser } from "../browser/session";
+import { FirefoxBrowser, type FirefoxOpenOptions } from "../browser/session";
 import {
   detectLoginCookies,
   loadBrowserLoginStatus,
   markPlatformLoggedIn,
+  platformCookieHosts,
+  removePlatformLogin,
   type BrowserLoginRecord,
+  type BrowserLoginStatusMap,
 } from "../browser/login-status";
 import { createCliContext, requireGateway, type CliContext } from "../commands/common";
 import { packageRoot, type ConfigOverrides } from "../config";
@@ -64,6 +67,7 @@ export type UiServerOptions = {
   token?: string;
   webDir?: string;
   runnerDeps?: ApplicationRunDeps;
+  launchBrowser?: (options: FirefoxOpenOptions) => Promise<FirefoxBrowser>;
 };
 
 export type UiRunJobSummary = {
@@ -679,6 +683,7 @@ export class UiApp implements UiHost {
   private manualLoginTimer: NodeJS.Timeout | null = null;
   private readonly webDir: string;
   private readonly contextFactory?: UiServerOptions["contextFactory"];
+  private readonly launchBrowser: (options: FirefoxOpenOptions) => Promise<FirefoxBrowser>;
   port = 0;
   runnerDeps?: ApplicationRunDeps;
 
@@ -687,6 +692,7 @@ export class UiApp implements UiHost {
     this.overrides = options.configOverrides ?? {};
     this.runnerDeps = options.runnerDeps;
     this.contextFactory = options.contextFactory;
+    this.launchBrowser = options.launchBrowser ?? ((launchOptions) => FirefoxBrowser.open(launchOptions));
     this.ctx = this.createContext();
     // Recover leftovers from a previous crash once at startup; never while a live run owns records.
     this.ctx.store.recoverStaleProcessing();
@@ -809,6 +815,64 @@ export class UiApp implements UiHost {
     return login;
   }
 
+  async logoutPlatform(platformId: string): Promise<{
+    platform: string;
+    platformLabel: string;
+    cookiesCleared: number;
+    browserLogins: BrowserLoginStatusMap;
+    browser: ManualBrowserInfo | null;
+  }> {
+    if (this.runManager.isActive()) {
+      throw new ConfigError(
+        "Không thể đăng xuất nền tảng khi tiến trình ứng tuyển đang chạy. Hãy chờ hoặc bấm Hủy trước.",
+      );
+    }
+    const adapter = adapterById(platformId);
+    if (!adapter || adapter.id === "generic") {
+      throw new ConfigError(
+        `Không tìm thấy nền tảng "${platformId}". Nền tảng hợp lệ: ${listAdapters()
+          .filter((item) => item.id !== "generic")
+          .map((item) => item.id)
+          .join(", ")}`,
+      );
+    }
+    const hosts = platformCookieHosts(adapter);
+    let cookiesCleared = 0;
+    const manualBrowser = this.manualBrowser;
+    if (manualBrowser) {
+      cookiesCleared = await manualBrowser.clearCookiesForHosts(hosts);
+      const info = this.manualInfo;
+      if (info?.platform === adapter.id) {
+        const updated = { ...info };
+        delete updated.loginDetected;
+        delete updated.loggedInAt;
+        this.manualInfo = updated;
+        this.emit("browser", this.getManualBrowserInfo());
+        if (info.mode === "login") {
+          await manualBrowser.page
+            .reload({ waitUntil: "domcontentloaded", timeout: 15_000 })
+            .catch(() => undefined);
+        }
+      }
+    } else {
+      const browser = await this.launchBrowser({ profileDir: this.ctx.config.browserProfileDir, headless: true });
+      try {
+        cookiesCleared = await browser.clearCookiesForHosts(hosts);
+      } finally {
+        await browser.close().catch(() => undefined);
+      }
+    }
+    removePlatformLogin(this.ctx.config.homeDir, adapter.id);
+    this.emit("refresh", { scope: "platform-logout" });
+    return {
+      platform: adapter.id,
+      platformLabel: adapter.label,
+      cookiesCleared,
+      browserLogins: loadBrowserLoginStatus(this.ctx.config.homeDir),
+      browser: this.getManualBrowserInfo(),
+    };
+  }
+
   private async openManualBrowser(
     mode: "login" | "job",
     platform: string | null,
@@ -819,7 +883,7 @@ export class UiApp implements UiHost {
       throw new ConfigError("Không thể mở Firefox thủ công khi tiến trình ứng tuyển đang chạy. Hãy chờ hoặc bấm Hủy trước.");
     }
     await this.closeManualBrowser();
-    const browser = await FirefoxBrowser.open({ profileDir: this.ctx.config.browserProfileDir });
+    const browser = await this.launchBrowser({ profileDir: this.ctx.config.browserProfileDir });
     try {
       const page = await browser.goto(url);
       const info: ManualBrowserInfo = {
@@ -1371,6 +1435,12 @@ export class UiApp implements UiHost {
     if (pathname === "/api/browser/close") {
       const login = await this.closeManualBrowser();
       sendJson(res, 200, { browser: null, login });
+      return;
+    }
+    if (pathname === "/api/browser/logout") {
+      if (typeof body.platform !== "string" || !body.platform.trim()) throw new ConfigError("platform is required.");
+      const result = await this.logoutPlatform(body.platform.trim());
+      sendJson(res, 200, { ok: true, ...result });
       return;
     }
     if (pathname === "/api/settings/config") {

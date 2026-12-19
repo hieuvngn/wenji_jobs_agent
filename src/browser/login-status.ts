@@ -36,14 +36,14 @@ export function isAuthCookieName(name: string): boolean {
   return AUTH_COOKIE_RE.test(trimmed);
 }
 
-function cookieDomainMatches(host: string, cookieDomain: string): boolean {
+export function cookieDomainMatches(host: string, cookieDomain: string): boolean {
   const target = host.replace(/^\./, "").toLowerCase();
   const domain = cookieDomain.replace(/^\./, "").toLowerCase();
   if (!target || !domain) return false;
   return target === domain || target.endsWith(`.${domain}`) || domain.endsWith(`.${target}`);
 }
 
-function adapterCookieHosts(adapter: PlatformAdapter): string[] {
+export function platformCookieHosts(adapter: PlatformAdapter): string[] {
   const hosts = [...adapter.hosts];
   if (adapter.loginUrl) {
     try {
@@ -52,7 +52,7 @@ function adapterCookieHosts(adapter: PlatformAdapter): string[] {
       // ignore malformed login URL
     }
   }
-  return hosts;
+  return [...new Set(hosts.map((host) => host.trim().toLowerCase()).filter(Boolean))];
 }
 
 /**
@@ -63,7 +63,7 @@ export function detectLoginCookies(
   adapter: PlatformAdapter,
   cookies: ReadonlyArray<{ name: string; domain: string; value: string }>,
 ): string[] {
-  const hosts = adapterCookieHosts(adapter);
+  const hosts = platformCookieHosts(adapter);
   const matched = new Set<string>();
   for (const cookie of cookies) {
     if (!cookie.value) continue;
@@ -121,4 +121,13 @@ export function markPlatformLoggedIn(
   const file: BrowserLoginFile = { version: 1, platforms: status };
   atomicWriteFile(browserLoginStatusPath(homeDir), `${JSON.stringify(file, null, 2)}\n`, 0o600);
   return record;
+}
+
+export function removePlatformLogin(homeDir: string, platform: string): boolean {
+  const status = loadBrowserLoginStatus(homeDir);
+  if (!status[platform]) return false;
+  delete status[platform];
+  const file: BrowserLoginFile = { version: 1, platforms: status };
+  atomicWriteFile(browserLoginStatusPath(homeDir), `${JSON.stringify(file, null, 2)}\n`, 0o600);
+  return true;
 }

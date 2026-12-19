@@ -124,6 +124,7 @@
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/>',
+    logout: '<path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
     monitor: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   };
 
@@ -389,6 +390,7 @@
                 <span id="sidebar-role">Tài khoản cá nhân</span>
               </div>
             </div>
+            <button type="button" class="sidebar-logout" id="sidebar-logout" data-action="account-logout" style="display:none">${icon("logout")} Đăng xuất</button>
             <div class="version">Dữ liệu đồng bộ từ website Wenji jobs · v1.2.0</div>
           </div>
         </aside>
@@ -434,6 +436,8 @@
     if (roleEl) roleEl.textContent = profile?.targetRole || (overview?.account?.hasToken ? "Đã kết nối website" : "Vào Cài đặt để kết nối");
     const avatar = document.getElementById("sidebar-avatar");
     if (avatar) avatar.textContent = (accountName || "?").trim().charAt(0).toUpperCase();
+    const sidebarLogout = document.getElementById("sidebar-logout");
+    if (sidebarLogout) sidebarLogout.style.display = overview?.account?.hasToken ? "" : "none";
 
     const actions = document.getElementById("topbar-actions");
     if (!actions || !overview) return;
@@ -1306,9 +1310,18 @@
             <div class="tiny muted mono">${esc((platform.hosts || [])[0] || "")}</div>
             <div class="platform-foot">
               <span class="tiny muted">${esc(platform.id)}</span>
-              <button type="button" class="btn btn-sm btn-soft" data-action="browser-login" data-platform="${esc(platform.id)}" ${
-                loginDisabled ? "disabled" : ""
-              }>${icon("login")} ${esc(buttonLabel)}</button>
+              <div class="row-wrap">
+                <button type="button" class="btn btn-sm btn-soft" data-action="browser-login" data-platform="${esc(platform.id)}" ${
+                  loginDisabled ? "disabled" : ""
+                }>${icon("login")} ${esc(buttonLabel)}</button>
+                ${
+                  loginRecord
+                    ? `<button type="button" class="btn btn-sm" data-action="browser-logout" data-platform="${esc(platform.id)}" data-label="${esc(platform.label)}" ${
+                        activeRun ? "disabled" : ""
+                      }>${icon("logout")} Đăng xuất</button>`
+                    : ""
+                }
+              </div>
             </div>
           </article>`;
       })
@@ -2189,6 +2202,22 @@
           await loadOverview();
           if (state.view === "firefox") renderView();
           updateShell();
+        });
+        return;
+      }
+      case "browser-logout": {
+        const platform = el.dataset.platform || "";
+        const label = el.dataset.label || platform;
+        if (!platform) return;
+        if (!window.confirm(`Đăng xuất ${label} khỏi Firefox trên máy này?`)) return;
+        await guarded(el, async () => {
+          const result = await apiFetch("/api/browser/logout", { method: "POST", body: { platform } });
+          state.browser = result.browser ?? null;
+          await loadOverview();
+          renderView();
+          updateShell();
+          const cleared = Number(result.cookiesCleared ?? 0);
+          showToast(`Đã đăng xuất ${label}${cleared ? ` và xoá ${cleared} cookie phiên` : ""}.`, "success");
         });
         return;
       }

@@ -7,6 +7,8 @@ import {
   isAuthCookieName,
   loadBrowserLoginStatus,
   markPlatformLoggedIn,
+  platformCookieHosts,
+  removePlatformLogin,
 } from "../src/browser/login-status";
 import { makeTempDir } from "./helpers";
 
@@ -75,6 +77,23 @@ describe("browser login status", () => {
     expect(loadBrowserLoginStatus(home).itviec?.loggedInAt).toBe("2026-12-19T11:00:00.000Z");
 
     fs.writeFileSync(filePath, "{bad-json");
+    expect(loadBrowserLoginStatus(home)).toEqual({});
+  });
+
+  it("removes only the logged-out platform and keeps the rest", () => {
+    const home = makeTempDir();
+    expect(platformCookieHosts(adapterById("itviec")!)).toEqual(["itviec.com"]);
+    markPlatformLoggedIn(home, "itviec", "ITviec", ["_ITViec_session"], new Date("2026-12-19T11:00:00.000Z"));
+    markPlatformLoggedIn(home, "123job", "123Job", ["123job_auth"], new Date("2026-12-19T12:00:00.000Z"));
+
+    expect(removePlatformLogin(home, "itviec")).toBe(true);
+    const remaining = loadBrowserLoginStatus(home);
+    expect(remaining.itviec).toBeUndefined();
+    expect(remaining["123job"]?.platformLabel).toBe("123Job");
+    expect(fs.statSync(browserLoginStatusPath(home)).mode & 0o777).toBe(0o600);
+
+    expect(removePlatformLogin(home, "itviec")).toBe(false);
+    expect(removePlatformLogin(home, "123job")).toBe(true);
     expect(loadBrowserLoginStatus(home)).toEqual({});
   });
 });

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { FirefoxBrowser } from "../src/browser/session";
+import type { FirefoxBrowser, FirefoxOpenOptions } from "../src/browser/session";
 import { ensureHomeDirs, loadConfig, writeConfigFile } from "../src/config";
 import { createRedactor, SecretStore } from "../src/store/secrets";
 import { StateStore } from "../src/store/state-store";
@@ -266,6 +266,7 @@ describe("standalone local UI server", () => {
       profile?: CandidateProfile;
       runnerDeps?: ApplicationRunDeps;
       env?: NodeJS.ProcessEnv;
+      launchBrowser?: (options: FirefoxOpenOptions) => Promise<FirefoxBrowser>;
     } = {},
   ) {
     home = makeTempDir();
@@ -301,6 +302,7 @@ describe("standalone local UI server", () => {
         };
       },
       runnerDeps: options.runnerDeps ?? fakeRunnerDeps(),
+      ...(options.launchBrowser ? { launchBrowser: options.launchBrowser } : {}),
     });
     return started;
   }
@@ -478,6 +480,82 @@ describe("standalone local UI server", () => {
     };
     expect(overview.browserLogins.itviec?.platformLabel).toBe("ITviec");
     expect(overview.browserLogins.itviec?.loggedInAt).toBe("2026-12-19T11:00:00.000Z");
+  });
+
+  it("logs out a platform, clears its cookies and keeps other platform logins", async () => {
+    const clearedHosts: string[][] = [];
+    let closed = false;
+    const launches: FirefoxOpenOptions[] = [];
+    const fakeBrowser = {
+      clearCookiesForHosts: async (hosts: readonly string[]) => {
+        clearedHosts.push([...hosts]);
+        return 2;
+      },
+      close: async () => {
+        closed = true;
+      },
+      context: {},
+      goto: async () => ({ status: 200, url: "https://itviec.com/sign_in", title: "ITviec" }),
+    } as unknown as FirefoxBrowser;
+    await startHarness({
+      launchBrowser: async (options) => {
+        launches.push(options);
+        return fakeBrowser;
+      },
+    });
+    const filePath = path.join(home, "browser-logins.json");
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({
+        version: 1,
+        platforms: {
+          itviec: {
+            platform: "itviec",
+            platformLabel: "ITviec",
+            loggedInAt: "2026-12-19T11:00:00.000Z",
+            cookieNames: ["_ITViec_session"],
+          },
+          "123job": {
+            platform: "123job",
+            platformLabel: "123Job",
+            loggedInAt: "2026-12-19T12:00:00.000Z",
+            cookieNames: ["123job_auth"],
+          },
+        },
+      }),
+    );
+
+    const logout = await api("/api/browser/logout", { method: "POST", body: { platform: "itviec" } });
+    expect(logout.status).toBe(200);
+    const data = (await logout.json()) as {
+      ok: boolean;
+      platform: string;
+      platformLabel: string;
+      cookiesCleared: number;
+      browserLogins: Record<string, unknown>;
+      browser: unknown;
+    };
+    expect(data).toMatchObject({
+      ok: true,
+      platform: "itviec",
+      platformLabel: "ITviec",
+      cookiesCleared: 2,
+      browser: null,
+    });
+    expect(clearedHosts).toEqual([["itviec.com"]]);
+    expect(launches[0]?.headless).toBe(true);
+    expect(closed).toBe(true);
+    expect(Object.keys(data.browserLogins)).toEqual(["123job"]);
+    expect(Object.keys(JSON.parse(fs.readFileSync(filePath, "utf8")).platforms)).toEqual(["123job"]);
+
+    const overview = (await (await api("/api/overview")).json()) as {
+      browserLogins: Record<string, { platformLabel: string }>;
+    };
+    expect(overview.browserLogins.itviec).toBeUndefined();
+    expect(overview.browserLogins["123job"]?.platformLabel).toBe("123Job");
+
+    expect((await api("/api/browser/logout", { method: "POST", body: { platform: "missing" } })).status).toBe(400);
+    expect((await api("/api/browser/logout", { method: "POST", body: {}, token: null })).status).toBe(401);
   });
 
   it("serves CV previews in Settings for the current CV and uploaded PDF files", async () => {
