@@ -445,19 +445,28 @@
     const rate = overview.rate || {};
     const recent = (state.queue.data?.applications || []).slice(0, 5);
     const checks = overview.doctor?.checks || [];
-    const name = profile?.name || overview.account?.account?.name || overview.account?.account?.email || "Chưa kết nối";
-    const account = overview.account?.account;
-    const connected = Boolean(overview.account?.hasToken);
-    const greetingName = profile?.name || account?.name || account?.email || "Chưa kết nối";
+    const accountStatus = overview.account || {};
+    const account = accountStatus.account;
+    const connected = Boolean(accountStatus.hasToken);
+    const name = profile?.name || account?.name || account?.email || "Chưa kết nối";
+    const accountNotice = accountStatus.syncWarning || accountStatus.error || "";
     const rateText = rate.allowed
       ? `${rate.usedLastDay || 0}/${rate.maxPerDay || "?"} hôm nay · ${rate.usedLastHour || 0}/${rate.maxPerHour || "?"} giờ qua`
       : `Đã chạm giới hạn · mở lại ${fmtDate(rate.resetAt)}`;
     return `
       <div class="stack">
+        ${accountStatus.stale ? `<div class="notice">
+          <strong>Dữ liệu đồng bộ đã cũ.</strong>${accountStatus.syncedAt ? ` Lần đồng bộ gần nhất: ${esc(fmtDate(accountStatus.syncedAt))}.` : " Chưa có lần đồng bộ nào."}
+          <button type="button" class="btn btn-sm" data-action="navigate" data-view="settings">Mở Cài đặt để đồng bộ</button>
+        </div>` : ""}
+        ${accountNotice ? `<div class="notice ${accountStatus.error ? "danger" : "info"}">
+          ${esc(accountNotice)}
+          <button type="button" class="btn btn-sm" data-action="navigate" data-view="settings">Mở Cài đặt</button>
+        </div>` : ""}
         <section class="hero">
           <div>
             <div class="hero-eyebrow">${icon("sparkles")} Personal AI Job Application Tool</div>
-            <h2>${profile ? `Chào ${esc(name)}, bắt đầu tìm việc thôi.` : connected ? `Chào ${esc(greetingName)}, hồ sơ của bạn chưa sẵn sàng.` : "Kết nối tài khoản website để bắt đầu"}</h2>
+            <h2>${profile ? `Chào ${esc(name)}, bắt đầu tìm việc thôi.` : connected ? `Chào ${esc(name)}, hồ sơ của bạn chưa sẵn sàng.` : "Kết nối tài khoản website để bắt đầu"}</h2>
             <p>${
               profile
                 ? `Mục tiêu: <strong>${esc(profile.targetRole || "chưa đặt")}</strong> · ${esc(profile.targetLocation || "chưa đặt địa điểm")} · ${profile.skills ? `${profile.skills.confirmed}/${profile.skills.total} kỹ năng đã xác nhận` : ""}. Công cụ điền form trên Firefox hiển thị và luôn dừng lại để bạn xác nhận trước khi gửi.`
