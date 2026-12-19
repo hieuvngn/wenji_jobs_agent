@@ -4,6 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { BrowserSession, BrowserOpenOptions } from "../src/browser/session";
+import type { BrowserBinaryResolution, ResolveBrowserBinaryOptions } from "../src/browser/resolver";
 import { ensureHomeDirs, loadConfig, writeConfigFile } from "../src/config";
 import { createRedactor, SecretStore } from "../src/store/secrets";
 import { StateStore } from "../src/store/state-store";
@@ -13,7 +14,7 @@ import type { PlatformGateway } from "../src/integration/gateway";
 import { readSnapshot, writeSnapshot } from "../src/integration/sync-store";
 import { SITE_TOKEN_SECRET } from "../src/integration/website-sync";
 import { startUiServer, type StartedUiServer, type UiRunSnapshot } from "../src/ui/server";
-import type { CandidateProfile, JobPosting, JobQuery } from "../src/types";
+import type { BrowserEngine, CandidateProfile, JobPosting, JobQuery } from "../src/types";
 import { makeJob, makeProfile, makeTempDir } from "./helpers";
 
 class FakeGateway implements PlatformGateway {
@@ -267,6 +268,7 @@ describe("standalone local UI server", () => {
       runnerDeps?: ApplicationRunDeps;
       env?: NodeJS.ProcessEnv;
       launchBrowser?: (options: BrowserOpenOptions) => Promise<BrowserSession>;
+      resolveBrowser?: (engine: BrowserEngine, options?: ResolveBrowserBinaryOptions) => BrowserBinaryResolution;
     } = {},
   ) {
     home = makeTempDir();
@@ -303,6 +305,7 @@ describe("standalone local UI server", () => {
       },
       runnerDeps: options.runnerDeps ?? fakeRunnerDeps(),
       ...(options.launchBrowser ? { launchBrowser: options.launchBrowser } : {}),
+      ...(options.resolveBrowser ? { resolveBrowser: options.resolveBrowser } : {}),
     });
     return started;
   }
@@ -1364,5 +1367,110 @@ describe("standalone local UI server", () => {
     const failedData = (await failed.json()) as { account: { hasToken: boolean; error: string | null } };
     expect(failedData.account.hasToken).toBe(true);
     expect(failedData.account.error).toContain("Website trả lỗi 500");
+  });
+
+  it("returns browser settings and persists Chrome/Brave choice with executable validation", async () => {
+    const dir = makeTempDir();
+    const chromePath = path.join(dir, "chrome");
+    fs.writeFileSync(chromePath, "#!/bin/sh\n");
+    fs.chmodSync(chromePath, 0o755);
+    const resolveBrowser = (engine: "firefox" | "chrome" | "brave", options?: { configuredPath?: string | null }) => {
+      if (engine === "firefox") return { engine, path: "/playwright/firefox", source: "playwright" as const };
+      if (options?.configuredPath === chromePath || (!options?.configuredPath && engine === "chrome")) {
+        return { engine, path: chromePath, source: options?.configuredPath ? ("manual" as const) : ("auto" as const) };
+      }
+      return { engine, path: null, source: null };
+    };
+    await startHarness({ resolveBrowser });
+    const initial = (await (await api("/api/settings")).json()) as {
+      browser: {
+        engine: string; configuredPath: string; resolvedPath: string | null; available: boolean;
+        profileDir: string;
+        detected: Record<string, { available: boolean; path: string | null }>;
+      };
+    };
+    expect(initial.browser.engine).toBe("firefox");
+    expect(initial.browser.profileDir).toBe(path.join(home, "firefox-profile"));
+    expect(initial.browser.detected.chrome!.available).toBe(true);
+    expect(initial.browser.detected.brave!.available).toBe(false);
+
+    const saved = await api("/api/settings/config", {
+      method: "POST",
+      body: { browserEngine: "chrome", browserExecutablePath: "" },
+    });
+    expect(saved.status).toBe(200);
+    const savedData = (await saved.json()) as {
+      settings: { browser: { engine: string; resolvedPath: string; available: boolean; profileDir: string } };
+    };
+    expect(savedData.settings.browser).toMatchObject({
+      engine: "chrome",
+      resolvedPath: chromePath,
+      available: true,
+      profileDir: path.join(home, "chrome-profile"),
+    });
+    expect(JSON.parse(fs.readFileSync(path.join(home, "config.json"), "utf8")).browser).toEqual({ engine: "chrome" });
+
+    const badPath = await api("/api/settings/config", {
+      method: "POST",
+      body: { browserEngine: "brave", browserExecutablePath: path.join(dir, "missing-brave") },
+    });
+    expect(badPath.status).toBe(400);
+    const stillChrome = (await (await api("/api/settings")).json()) as { browser: { engine: string } };
+    expect(stillChrome.browser.engine).toBe("chrome");
+
+    const missingBrave = await api("/api/settings/config", {
+      method: "POST",
+      body: { browserEngine: "brave", browserExecutablePath: "" },
+    });
+    expect(missingBrave.status).toBe(400);
+
+    const invalidEngine = await api("/api/settings/config", {
+      method: "POST",
+      body: { browserEngine: "safari" },
+    });
+    expect(invalidEngine.status).toBe(400);
+  });
+
+  it("blocks changing browser while the manual browser is open", async () => {
+    const dir = makeTempDir();
+    const chromePath = path.join(dir, "chrome");
+    fs.writeFileSync(chromePath, "#!/bin/sh\n");
+    fs.chmodSync(chromePath, 0o755);
+    const fakePage = {
+      on: () => undefined,
+      reload: async () => undefined,
+      url: () => "https://itviec.com",
+      title: async () => "ITviec",
+    };
+    const fakeContext = {
+      pages: () => [],
+      on: () => undefined,
+      cookies: async () => [],
+    };
+    const fakeBrowser = {
+      engine: "firefox",
+      context: fakeContext,
+      page: fakePage,
+      goto: async () => ({ status: 200, url: "https://itviec.com", title: "ITviec" }),
+      close: async () => undefined,
+      clearCookiesForHosts: async () => 0,
+    };
+    await startHarness({
+      launchBrowser: async () => fakeBrowser as never,
+      resolveBrowser: (engine) =>
+        engine === "firefox"
+          ? { engine, path: "/playwright/firefox", source: "playwright" }
+          : { engine, path: chromePath, source: "auto" },
+    });
+    const login = await api("/api/browser/login", { method: "POST", body: { platform: "itviec" } });
+    expect(login.status).toBe(200);
+    const blocked = await api("/api/settings/config", {
+      method: "POST",
+      body: { browserEngine: "chrome" },
+    });
+    expect(blocked.status).toBe(400);
+    expect(((await (await api("/api/settings")).json()) as { browser: { engine: string } }).browser.engine).toBe("firefox");
+    const closed = await api("/api/browser/close", { method: "POST", body: {} });
+    expect(closed.status).toBe(200);
   });
 });

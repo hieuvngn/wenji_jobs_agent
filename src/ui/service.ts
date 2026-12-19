@@ -37,6 +37,7 @@ import type {
   ApplicationStatus,
   CandidateProfile,
   JobPosting,
+  BrowserEngine,
   LlmApiFormat,
   LlmProvider,
   MatchResult,
@@ -501,6 +502,8 @@ export type SettingsPatch = {
   autoSubmit?: boolean;
   dryRun?: boolean;
   delayBetweenJobsMs?: number;
+  browserEngine?: BrowserEngine;
+  browserExecutablePath?: string;
 };
 
 export function updateSettingsConfig(homeDir: string, patch: SettingsPatch): void {
@@ -560,6 +563,18 @@ export function updateSettingsConfig(homeDir: string, patch: SettingsPatch): voi
   if (patch.autoSubmit !== undefined) next.autoSubmit = patch.autoSubmit;
   if (patch.dryRun !== undefined) next.dryRun = patch.dryRun;
   if (patch.delayBetweenJobsMs !== undefined) next.delayBetweenJobsMs = patch.delayBetweenJobsMs;
+
+  if (patch.browserEngine !== undefined || patch.browserExecutablePath !== undefined) {
+    const browser: NonNullable<ConfigFile["browser"]> = { ...(next.browser ?? {}) };
+    if (patch.browserEngine !== undefined) browser.engine = patch.browserEngine;
+    if (patch.browserExecutablePath !== undefined) {
+      const trimmed = patch.browserExecutablePath.trim();
+      if (trimmed) browser.executablePath = trimmed;
+      else delete browser.executablePath;
+    }
+    if (Object.keys(browser).length > 0) next.browser = browser;
+    else delete next.browser;
+  }
 
   writeConfigFile(homeDir, next);
 }

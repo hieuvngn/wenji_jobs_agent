@@ -7,6 +7,11 @@ import { ZodError } from "zod";
 import { adapterById, adapterForJob, listAdapters, loginUrlFor, resolveApplyUrl } from "../adapters/registry";
 import { BrowserSession, browserLabel, type BrowserOpenOptions } from "../browser/session";
 import {
+  resolveBrowserBinary,
+  type BrowserBinaryResolution,
+  type ResolveBrowserBinaryOptions,
+} from "../browser/resolver";
+import {
   detectLoginCookies,
   loadBrowserLoginStatus,
   markPlatformLoggedIn,
@@ -32,7 +37,7 @@ import {
   runSync,
   type AccountStatus,
 } from "../integration/website-sync";
-import { LLM_API_FORMATS, LLM_PROVIDERS, type BrowserEngine } from "../types";
+import { BROWSER_ENGINES, LLM_API_FORMATS, LLM_PROVIDERS, type BrowserEngine } from "../types";
 import * as service from "./service";
 
 const DEFAULT_PORT = 4310;
@@ -68,6 +73,10 @@ export type UiServerOptions = {
   webDir?: string;
   runnerDeps?: ApplicationRunDeps;
   launchBrowser?: (options: BrowserOpenOptions) => Promise<BrowserSession>;
+  resolveBrowser?: (
+    engine: BrowserEngine,
+    options?: ResolveBrowserBinaryOptions,
+  ) => BrowserBinaryResolution;
 };
 
 export type UiRunJobSummary = {
@@ -685,6 +694,10 @@ export class UiApp implements UiHost {
   private readonly webDir: string;
   private readonly contextFactory?: UiServerOptions["contextFactory"];
   private readonly launchBrowser: (options: BrowserOpenOptions) => Promise<BrowserSession>;
+  private readonly resolveBrowser: (
+    engine: BrowserEngine,
+    options?: ResolveBrowserBinaryOptions,
+  ) => BrowserBinaryResolution;
   port = 0;
   runnerDeps?: ApplicationRunDeps;
 
@@ -694,6 +707,7 @@ export class UiApp implements UiHost {
     this.runnerDeps = options.runnerDeps;
     this.contextFactory = options.contextFactory;
     this.launchBrowser = options.launchBrowser ?? ((launchOptions) => BrowserSession.open(launchOptions));
+    this.resolveBrowser = options.resolveBrowser ?? resolveBrowserBinary;
     this.ctx = this.createContext();
     // Recover leftovers from a previous crash once at startup; never while a live run owns records.
     this.ctx.store.recoverStaleProcessing();
@@ -1023,14 +1037,72 @@ export class UiApp implements UiHost {
       platforms: service.listPlatforms(ctx),
       cvFiles: service.listCvFiles(ctx.config.cvDir),
       run: this.runManager.snapshot(),
+      browserEngine: ctx.config.browser.engine,
       browser: this.getManualBrowserInfo(),
       browserLogins: loadBrowserLoginStatus(ctx.config.homeDir, ctx.config.browser.engine),
     };
   }
 
+  private browserSettingsInfo() {
+    const config = this.ctx.config;
+    const detected = Object.fromEntries(
+      BROWSER_ENGINES.map((engine) => {
+        const resolution = this.resolveBrowser(engine, { configuredPath: null });
+        return [engine, { available: Boolean(resolution.path), path: resolution.path }];
+      }),
+    ) as Record<BrowserEngine, { available: boolean; path: string | null }>;
+    const current = this.resolveBrowser(config.browser.engine, {
+      configuredPath: config.browser.executablePath,
+    });
+    return {
+      engine: config.browser.engine,
+      configuredPath: config.browser.executablePath ?? "",
+      resolvedPath: current.path,
+      available: Boolean(current.path),
+      profileDir: config.browser.profileDir,
+      detected,
+    };
+  }
+
   private async getSettingsPayload(): Promise<unknown> {
     const profile = await this.loadProfileOrNull();
-    return service.getSettings(this.ctx, profile);
+    return { ...(service.getSettings(this.ctx, profile) as object), browser: this.browserSettingsInfo() };
+  }
+
+  private validateBrowserPatch(patch: service.SettingsPatch): void {
+    const current = this.ctx.config.browser;
+    const nextEngine = patch.browserEngine ?? current.engine;
+    const nextPath =
+      patch.browserExecutablePath !== undefined
+        ? patch.browserExecutablePath.trim() || null
+        : current.executablePath;
+    const changed = nextEngine !== current.engine || (nextPath ?? "") !== (current.executablePath ?? "");
+    if (!changed) return;
+    if (this.manualBrowser) {
+      throw new ConfigError(
+        "Không thể đổi trình duyệt khi cửa sổ trình duyệt thủ công đang mở. Hãy đóng trình duyệt trước.",
+      );
+    }
+    if (nextEngine === "firefox") {
+      const firefoxResolution = this.resolveBrowser("firefox");
+      if (!firefoxResolution.path) {
+        throw new ConfigError(
+          'Playwright Firefox chưa được cài. Chạy "npx playwright install firefox" trong job-agent/.',
+        );
+      }
+      return;
+    }
+    const resolution = this.resolveBrowser(nextEngine, { configuredPath: nextPath });
+    if (resolution.invalidManualPath) {
+      throw new ConfigError(
+        `Đường dẫn thực thi ${browserLabel(nextEngine)} không hợp lệ hoặc không thể thực thi: ${resolution.invalidManualPath}`,
+      );
+    }
+    if (!resolution.path) {
+      throw new ConfigError(
+        `Không tìm thấy ${browserLabel(nextEngine)} trên máy. Cài ${browserLabel(nextEngine)} hoặc nhập đường dẫn thực thi trong Cài đặt → Trình duyệt.`,
+      );
+    }
   }
 
   private async handleSettingsConfig(body: Record<string, unknown>): Promise<unknown> {
@@ -1084,6 +1156,16 @@ export class UiApp implements UiHost {
     optInt("delayBetweenJobsMs", "delayBetweenJobsMs", 0, 600_000);
     optBool("autoSubmit", "autoSubmit");
     optBool("dryRun", "dryRun");
+    optEnum("browserEngine", "browserEngine", BROWSER_ENGINES, "browser");
+    optString("browserExecutablePath", "browserExecutablePath");
+    if (patch.browserEngine !== undefined || patch.browserExecutablePath !== undefined) {
+      if (this.manualBrowser) {
+        throw new ConfigError(
+          "Không thể đổi trình duyệt khi cửa sổ trình duyệt thủ công đang mở. Hãy đóng trình duyệt trước.",
+        );
+      }
+      this.validateBrowserPatch(patch);
+    }
     service.updateSettingsConfig(this.ctx.config.homeDir, patch);
     await this.reloadContext();
     this.emit("refresh", { scope: "settings" });
