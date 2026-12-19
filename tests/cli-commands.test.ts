@@ -43,10 +43,18 @@ class FakeGateway implements PlatformGateway {
   }
 
   async listJobs(query: JobQuery = {}): Promise<JobPosting[]> {
+    const limit = query.limit ?? 30;
+    const offset = Math.max(0, query.offset ?? 0);
     return this.jobs
       .filter((job) => !query.source || job.source === query.source)
       .filter((job) => !query.query || `${job.title} ${job.company}`.toLowerCase().includes(query.query.toLowerCase()))
-      .slice(0, query.limit ?? 30);
+      .slice(offset, offset + limit);
+  }
+
+  async countJobs(query: JobQuery = {}): Promise<number> {
+    return this.jobs
+      .filter((job) => !query.source || job.source === query.source)
+      .filter((job) => !query.query || `${job.title} ${job.company}`.toLowerCase().includes(query.query.toLowerCase())).length;
   }
 
   async getJob(id: string): Promise<JobPosting | null> {

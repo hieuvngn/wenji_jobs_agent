@@ -165,19 +165,22 @@ export type UiJobQuery = {
   source?: string;
   location?: string;
   limit?: number;
+  offset?: number;
 };
 
 export async function uiListJobs(ctx: CliContext, params: UiJobQuery) {
   const limit = Math.min(200, Math.max(1, Math.trunc(params.limit ?? 30)));
-  const flags: Record<string, string> = { limit: String(limit) };
+  const offset = Math.max(0, Math.trunc(params.offset ?? 0));
+  const flags: Record<string, string> = { limit: String(limit), offset: String(offset) };
   if (params.query?.trim()) flags.query = params.query.trim();
   if (params.source?.trim()) flags.source = params.source.trim();
   if (params.location?.trim()) flags.location = params.location.trim();
-  const result = await runJsonCommand<{ jobs: JobPosting[] }>(ctx, (shadow) => jobsListCommand(shadow, flags));
+  const result = await runJsonCommand<{ jobs: JobPosting[]; total?: number }>(ctx, (shadow) => jobsListCommand(shadow, flags));
   const state = ctx.store.load();
   const matches = state.matches;
   const jobs = result.data?.jobs ?? [];
-  return jobs.map((job): UiJobSummary => {
+  const total = typeof result.data?.total === "number" ? result.data.total : jobs.length;
+  const items = jobs.map((job): UiJobSummary => {
     const ref = jobRefFor(job);
     const record = state.applications[ref];
     const adapter = adapterForJob(job);
@@ -200,6 +203,13 @@ export async function uiListJobs(ctx: CliContext, params: UiJobQuery) {
       hasDescription: Boolean(job.description || job.jdDescription || job.jdRequirements || job.jdBenefits),
     };
   });
+  return {
+    jobs: items,
+    total,
+    offset,
+    limit,
+    hasMore: offset + items.length < total,
+  };
 }
 
 export async function uiGetJob(ctx: CliContext, id: string) {

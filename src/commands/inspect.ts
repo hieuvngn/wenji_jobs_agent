@@ -130,12 +130,14 @@ export async function doctorCommand(ctx: CliContext, options: DoctorOptions = {}
 export async function jobsListCommand(ctx: CliContext, flags: ParsedFlags): Promise<number> {
   const gateway = requireGateway(ctx);
   const limit = parsePositiveIntFlag(flags, "limit", 20, 1, 100);
+  const offset = parsePositiveIntFlag(flags, "offset", 0, 0, 1_000_000);
   const query = typeof flags.query === "string" ? flags.query : undefined;
   const source = typeof flags.source === "string" ? flags.source : undefined;
   const location = typeof flags.location === "string" ? flags.location : undefined;
-  const jobs = await gateway.listJobs({ query, source, location, limit });
+  const jobs = await gateway.listJobs({ query, source, location, limit, offset });
   if (ctx.json) {
-    ctx.out(jsonOutput({ jobs }));
+    const total = await gateway.countJobs({ query, source, location });
+    ctx.out(jsonOutput({ jobs, total, limit, offset }));
     return 0;
   }
   if (jobs.length === 0) {

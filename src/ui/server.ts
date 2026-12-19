@@ -1080,13 +1080,23 @@ export class UiApp implements UiHost {
         }
         limit = parsed;
       }
-      const jobs = await service.uiListJobs(this.ctx, {
+      const offsetRaw = url.searchParams.get("offset");
+      let offset = 0;
+      if (offsetRaw !== null) {
+        const parsedOffset = Number(offsetRaw);
+        if (!Number.isInteger(parsedOffset) || parsedOffset < 0) {
+          throw new ConfigError("offset must be a non-negative integer.");
+        }
+        offset = parsedOffset;
+      }
+      const page = await service.uiListJobs(this.ctx, {
         query: url.searchParams.get("query") ?? undefined,
         source: url.searchParams.get("source") ?? undefined,
         location: url.searchParams.get("location") ?? undefined,
         limit,
+        offset,
       });
-      sendJson(res, 200, { jobs });
+      sendJson(res, 200, page);
       return;
     }
     if (method === "GET" && pathname.startsWith("/api/jobs/")) {

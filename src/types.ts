@@ -56,6 +56,7 @@ export type JobQuery = {
   source?: string;
   location?: string;
   limit?: number;
+  offset?: number;
 };
 
 export type CandidateSkill = {

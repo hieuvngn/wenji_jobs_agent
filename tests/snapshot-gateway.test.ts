@@ -70,6 +70,24 @@ describe("SnapshotGateway", () => {
     expect(await gateway.listJobs()).toHaveLength(30);
   });
 
+  it("paginates with offset and counts matching jobs", async () => {
+    const jobs = Array.from({ length: 35 }, (_, index) =>
+      makeJob({ id: `job-${index}`, listingId: `job-${index}`, source: index < 30 ? "careerviet" : "topcv" }),
+    );
+    const gateway = gatewayWithSnapshot(makeSnapshot({ jobs }));
+
+    expect((await gateway.listJobs({ limit: 10, offset: 0 })).map((job) => job.id)).toEqual(
+      jobs.slice(0, 10).map((job) => job.id),
+    );
+    expect((await gateway.listJobs({ limit: 10, offset: 30 })).map((job) => job.id)).toEqual(
+      jobs.slice(30, 35).map((job) => job.id),
+    );
+    expect(await gateway.listJobs({ limit: 10, offset: -5 })).toHaveLength(10);
+    expect(await gateway.countJobs()).toBe(35);
+    expect(await gateway.countJobs({ source: "topcv" })).toBe(5);
+    expect(await gateway.countJobs({ source: "unknown" })).toBe(0);
+  });
+
   it("gets a job by listingId or id and returns null when missing", async () => {
     const gateway = gatewayWithSnapshot(
       makeSnapshot({

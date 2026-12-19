@@ -181,6 +181,7 @@ function makeContext(siteUrl: string, options: { json?: boolean } = {}) {
   const secrets = new SecretStore(config.secretsPath, config.secretKeyPath);
   const gateway: PlatformGateway = {
     listJobs: async () => [],
+    countJobs: async () => 0,
     getJob: async () => null,
     getCandidateProfile: async () => makeProfile(),
     close: async () => undefined,

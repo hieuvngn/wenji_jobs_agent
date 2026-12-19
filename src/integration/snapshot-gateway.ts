@@ -21,17 +21,23 @@ export class SnapshotGateway implements PlatformGateway {
     if (!snapshot) throw new ConfigError(MISSING_SNAPSHOT_MESSAGE);
     return snapshot;
   }
-  async listJobs(query: JobQuery = {}): Promise<JobPosting[]> {
+  private filterJobs(query: JobQuery = {}): JobPosting[] {
     const snapshot = this.load();
-    const limit = Math.min(200, Math.max(1, Math.floor(query.limit ?? 30)));
     const q = query.query?.trim().toLowerCase() ?? "";
     const loc = query.location?.trim().toLowerCase() ?? "";
     const source = query.source?.trim() ?? "";
     return snapshot.jobs
       .filter((job) => !source || job.source === source)
       .filter((job) => !loc || (job.location ?? "").toLowerCase().includes(loc))
-      .filter((job) => !q || job.title.toLowerCase().includes(q) || job.company.toLowerCase().includes(q))
-      .slice(0, limit);
+      .filter((job) => !q || job.title.toLowerCase().includes(q) || job.company.toLowerCase().includes(q));
+  }
+  async listJobs(query: JobQuery = {}): Promise<JobPosting[]> {
+    const limit = Math.min(200, Math.max(1, Math.floor(query.limit ?? 30)));
+    const offset = Math.max(0, Math.floor(query.offset ?? 0));
+    return this.filterJobs(query).slice(offset, offset + limit);
+  }
+  async countJobs(query: JobQuery = {}): Promise<number> {
+    return this.filterJobs(query).length;
   }
   async getJob(listingId: string): Promise<JobPosting | null> {
     const snapshot = this.load();

@@ -45,11 +45,15 @@
       items: [],
       loaded: false,
       loading: false,
+      loadingMore: false,
       error: null,
       query: "",
       source: "",
       location: "",
-      limit: 30,
+      limit: 100,
+      offset: 0,
+      total: 0,
+      hasMore: false,
     },
     jobsTab: "search",
     recommend: {
@@ -290,22 +294,34 @@
     }
   }
 
-  async function loadJobs() {
-    state.jobs.loading = true;
-    state.jobs.error = null;
+  async function loadJobs(options = {}) {
+    const append = options.append === true;
+    if (append && (state.jobs.loadingMore || !state.jobs.hasMore)) return;
+    if (append) state.jobs.loadingMore = true;
+    else {
+      state.jobs.loading = true;
+      state.jobs.error = null;
+    }
     try {
       const qs = new URLSearchParams();
       if (state.jobs.query.trim()) qs.set("query", state.jobs.query.trim());
       if (state.jobs.source.trim()) qs.set("source", state.jobs.source.trim());
       if (state.jobs.location.trim()) qs.set("location", state.jobs.location.trim());
-      qs.set("limit", String(state.jobs.limit || 30));
+      qs.set("limit", String(state.jobs.limit || 100));
+      qs.set("offset", String(append ? state.jobs.items.length : 0));
       const data = await apiFetch(`/api/jobs?${qs.toString()}`);
-      state.jobs.items = data.jobs || [];
+      const fetched = data.jobs || [];
+      state.jobs.items = append ? [...state.jobs.items, ...fetched] : fetched;
+      state.jobs.offset = typeof data.offset === "number" ? data.offset : append ? state.jobs.items.length - fetched.length : 0;
+      state.jobs.total = typeof data.total === "number" ? data.total : state.jobs.items.length;
+      state.jobs.hasMore = typeof data.hasMore === "boolean" ? data.hasMore : false;
       state.jobs.loaded = true;
     } catch (error) {
-      state.jobs.error = error.message;
+      if (append) showToast(`Không tải thêm được việc làm: ${error.message}`, "error");
+      else state.jobs.error = error.message;
     } finally {
       state.jobs.loading = false;
+      state.jobs.loadingMore = false;
     }
   }
 
@@ -651,7 +667,17 @@
     } else if (jobs.items.length === 0) {
       body = `<div class="empty mt-16"><strong>Không có việc phù hợp</strong>Thử đổi từ khoá, nền tảng hoặc địa điểm.</div>`;
     } else {
-      body = `<div class="job-list mt-16">${jobs.items.map(renderJobCard).join("")}</div>`;
+      const shown = jobs.items.length;
+      const total = Math.max(jobs.total || 0, shown);
+      body = `<div class="job-list mt-16">${jobs.items.map(renderJobCard).join("")}</div>
+        <div class="between mt-16">
+          <div class="small muted">Đang hiển thị ${shown} / ${total} việc làm ACTIVE</div>
+          ${
+            jobs.hasMore
+              ? `<button type="button" class="btn btn-sm" data-action="jobs-load-more" ${jobs.loadingMore ? "disabled" : ""}>${jobs.loadingMore ? '<span class="spinner"></span> Đang tải…' : `Tải thêm ${Math.min(jobs.limit, total - shown)} việc`}</button>`
+              : `<span class="small muted">Đã hiển thị tất cả ${total} việc làm ACTIVE</span>`
+          }
+        </div>`;
     }
     return `
       <form id="jobs-search-form" class="card card-pad search-bar">
@@ -670,7 +696,7 @@
         <button type="submit" class="btn btn-primary search-submit">${icon("search")} Tìm việc</button>
       </form>
       <div class="between mt-16">
-        <div class="small muted">${jobs.loaded ? `${jobs.items.length} việc làm ACTIVE · dữ liệu đọc từ Wenji jobs` : "Chưa tải danh sách"}</div>
+        <div class="small muted">${jobs.loaded ? `${Math.max(jobs.total || 0, jobs.items.length)} việc làm ACTIVE · dữ liệu đọc từ Wenji jobs` : "Chưa tải danh sách"}</div>
         <button type="button" class="btn btn-sm" data-action="jobs-refresh">${icon("refresh")} Làm mới</button>
       </div>
       ${body}`;
@@ -1905,6 +1931,13 @@
       case "jobs-refresh": {
         await guarded(el, async () => {
           await loadJobs();
+          renderView();
+        });
+        return;
+      }
+      case "jobs-load-more": {
+        await guarded(el, async () => {
+          await loadJobs({ append: true });
           renderView();
         });
         return;

@@ -23,10 +23,18 @@ class FakeGateway implements PlatformGateway {
   ) {}
 
   async listJobs(query: JobQuery = {}): Promise<JobPosting[]> {
+    const limit = query.limit ?? 30;
+    const offset = Math.max(0, query.offset ?? 0);
     return this.jobs
       .filter((job) => !query.source || job.source === query.source)
       .filter((job) => !query.query || `${job.title} ${job.company}`.toLowerCase().includes(query.query.toLowerCase()))
-      .slice(0, query.limit ?? 30);
+      .slice(offset, offset + limit);
+  }
+
+  async countJobs(query: JobQuery = {}): Promise<number> {
+    return this.jobs
+      .filter((job) => !query.source || job.source === query.source)
+      .filter((job) => !query.query || `${job.title} ${job.company}`.toLowerCase().includes(query.query.toLowerCase())).length;
   }
 
   async getJob(id: string): Promise<JobPosting | null> {
@@ -365,6 +373,38 @@ describe("standalone local UI server", () => {
     );
     expect(siteCheck?.status).toBe("warn");
     expect(siteCheck?.detail).toContain("job-agent doctor");
+  });
+
+  it("paginates jobs with offset and returns the total match count", async () => {
+    const jobs = Array.from({ length: 35 }, (_, index) =>
+      makeJob({ id: `job-page-${index}`, listingId: `job-page-${index}` }),
+    );
+    await startHarness({ jobs });
+
+    const first = await api("/api/jobs?limit=30&offset=0");
+    expect(first.status).toBe(200);
+    const firstData = (await first.json()) as {
+      jobs: Array<{ id: string }>;
+      total: number;
+      offset: number;
+      limit: number;
+      hasMore: boolean;
+    };
+    expect(firstData.total).toBe(35);
+    expect(firstData.jobs).toHaveLength(30);
+    expect(firstData.offset).toBe(0);
+    expect(firstData.limit).toBe(30);
+    expect(firstData.hasMore).toBe(true);
+
+    const second = await api("/api/jobs?limit=30&offset=30");
+    const secondData = (await second.json()) as typeof firstData;
+    expect(secondData.jobs).toHaveLength(5);
+    expect(secondData.offset).toBe(30);
+    expect(secondData.hasMore).toBe(false);
+    expect(secondData.jobs[0]!.id).toBe("job-page-30");
+
+    const invalid = await api("/api/jobs?offset=-1");
+    expect(invalid.status).toBe(400);
   });
 
   it("lists jobs, shows details, selects and skips through the API", async () => {
