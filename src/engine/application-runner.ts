@@ -1,7 +1,7 @@
 import path from "node:path";
 import { adapterForJob, initialNavigateUrl } from "../adapters/registry";
 import { BrowserToolbox } from "../browser/tools";
-import { FirefoxBrowser } from "../browser/session";
+import { BrowserSession, type BrowserOpenOptions } from "../browser/session";
 import type { CliContext } from "../commands/common";
 import { delay, requireGateway } from "../commands/common";
 import { CancelledError, ConfigError, NotFoundError, RateLimitError } from "../errors";
@@ -66,7 +66,7 @@ export type ApplicationRunEvent =
   | { type: "run_finished"; exitCode: number; results: Array<Record<string, unknown>>; cancelled: boolean };
 
 export type ApplicationRunDeps = {
-  openBrowser?: (options: { profileDir: string }) => Promise<FirefoxBrowser>;
+  openBrowser?: (options: BrowserOpenOptions) => Promise<BrowserSession>;
   createLlm?: (config: RuntimeConfig) => LlmClient;
   applyJobFn?: typeof applyJob;
 };
@@ -241,9 +241,13 @@ export async function runApplications(
     }
   };
 
-  let browser: FirefoxBrowser | null = null;
+  let browser: BrowserSession | null = null;
   try {
-    browser = await (deps.openBrowser ?? FirefoxBrowser.open)({ profileDir: ctx.config.browser.profileDir });
+    browser = await (deps.openBrowser ?? BrowserSession.open)({
+      engine: ctx.config.browser.engine,
+      profileDir: ctx.config.browser.profileDir,
+      executablePath: ctx.config.browser.executablePath,
+    });
     for (const [index, target] of capped.entries()) {
       if (options.signal?.aborted) {
         exitCode = 130;

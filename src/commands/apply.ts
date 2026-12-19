@@ -1,5 +1,5 @@
 import { adapterById, adapterForJob, adapterForUrl, listAdapters, loginUrlFor, resolveApplyUrl } from "../adapters/registry";
-import { FirefoxBrowser } from "../browser/session";
+import { BrowserSession, browserLabel } from "../browser/session";
 import { runApplications } from "../engine/application-runner";
 import { ensureFreshSync } from "../integration/website-sync";
 import { ConfigError, NotFoundError } from "../errors";
@@ -84,15 +84,20 @@ export async function loginCommand(ctx: CliContext, positionals: string[]): Prom
   }
   const url = loginUrlFor(adapter);
   if (!url) throw new ConfigError(`No login URL is known for ${adapter.id}. Use "job-agent open <jobRef>" instead.`);
-  const browser = await FirefoxBrowser.open({ profileDir: ctx.config.browser.profileDir });
+  const label = browserLabel(ctx.config.browser.engine);
+  const browser = await BrowserSession.open({
+    engine: ctx.config.browser.engine,
+    profileDir: ctx.config.browser.profileDir,
+    executablePath: ctx.config.browser.executablePath,
+  });
   try {
     const page = await browser.goto(url);
-    ctx.info(`Opened ${page.url} in visible Firefox (title: ${page.title || "-"}).`);
+    ctx.info(`Opened ${page.url} in visible ${label} (title: ${page.title || "-"}).`);
     ctx.info(
-      "Sign in manually in the Firefox window. The tool never types passwords or solves CAPTCHA. The session is stored in the persistent Firefox profile.",
+      `Sign in manually in the ${label} window. The tool never types passwords or solves CAPTCHA. The session is stored in the persistent ${label} profile.`,
     );
     await waitForEnter("Press Enter here after you have finished signing in... ");
-    ctx.info("Login session saved in the Firefox profile.");
+    ctx.info(`Login session saved in the ${label} profile.`);
   } finally {
     await browser.close();
   }
@@ -111,10 +116,15 @@ export async function openCommand(ctx: CliContext, positionals: string[]): Promi
     if (job) url = resolveApplyUrl(job, adapterForJob(job));
   }
   if (!url) throw new NotFoundError(`No job found for "${ref}". Use a listing ID from "job-agent jobs list" or a job ref from "job-agent queue".`);
-  const browser = await FirefoxBrowser.open({ profileDir: ctx.config.browser.profileDir });
+  const label = browserLabel(ctx.config.browser.engine);
+  const browser = await BrowserSession.open({
+    engine: ctx.config.browser.engine,
+    profileDir: ctx.config.browser.profileDir,
+    executablePath: ctx.config.browser.executablePath,
+  });
   try {
     const page = await browser.goto(url);
-    ctx.info(`Opened ${page.url} in visible Firefox (title: ${page.title || "-"}).`);
+    ctx.info(`Opened ${page.url} in visible ${label} (title: ${page.title || "-"}).`);
     ctx.info("Manual-assisted mode: complete the page yourself (login, CAPTCHA, form, submission). Nothing is submitted by this command.");
     await waitForEnter("Press Enter here when you are done to close the browser... ");
   } finally {

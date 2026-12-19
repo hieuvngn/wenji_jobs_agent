@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { ZodError } from "zod";
 import { adapterById, adapterForJob, listAdapters, loginUrlFor, resolveApplyUrl } from "../adapters/registry";
-import { FirefoxBrowser, type FirefoxOpenOptions } from "../browser/session";
+import { BrowserSession, browserLabel, type BrowserOpenOptions } from "../browser/session";
 import {
   detectLoginCookies,
   loadBrowserLoginStatus,
@@ -67,7 +67,7 @@ export type UiServerOptions = {
   token?: string;
   webDir?: string;
   runnerDeps?: ApplicationRunDeps;
-  launchBrowser?: (options: FirefoxOpenOptions) => Promise<FirefoxBrowser>;
+  launchBrowser?: (options: BrowserOpenOptions) => Promise<BrowserSession>;
 };
 
 export type UiRunJobSummary = {
@@ -678,12 +678,12 @@ export class UiApp implements UiHost {
   private readonly overrides: ConfigOverrides;
   private readonly listeners = new Set<EventListener>();
   private readonly runManager: RunManager;
-  private manualBrowser: FirefoxBrowser | null = null;
+  private manualBrowser: BrowserSession | null = null;
   private manualInfo: ManualBrowserInfo | null = null;
   private manualLoginTimer: NodeJS.Timeout | null = null;
   private readonly webDir: string;
   private readonly contextFactory?: UiServerOptions["contextFactory"];
-  private readonly launchBrowser: (options: FirefoxOpenOptions) => Promise<FirefoxBrowser>;
+  private readonly launchBrowser: (options: BrowserOpenOptions) => Promise<BrowserSession>;
   port = 0;
   runnerDeps?: ApplicationRunDeps;
 
@@ -692,7 +692,7 @@ export class UiApp implements UiHost {
     this.overrides = options.configOverrides ?? {};
     this.runnerDeps = options.runnerDeps;
     this.contextFactory = options.contextFactory;
-    this.launchBrowser = options.launchBrowser ?? ((launchOptions) => FirefoxBrowser.open(launchOptions));
+    this.launchBrowser = options.launchBrowser ?? ((launchOptions) => BrowserSession.open(launchOptions));
     this.ctx = this.createContext();
     // Recover leftovers from a previous crash once at startup; never while a live run owns records.
     this.ctx.store.recoverStaleProcessing();
@@ -757,7 +757,7 @@ export class UiApp implements UiHost {
     }
   }
 
-  private watchManualLogin(browser: FirefoxBrowser): void {
+  private watchManualLogin(browser: BrowserSession): void {
     this.stopManualLoginWatch();
     const check = () => {
       void this.checkManualLoginSuccess().catch(() => undefined);
@@ -855,7 +855,12 @@ export class UiApp implements UiHost {
         }
       }
     } else {
-      const browser = await this.launchBrowser({ profileDir: this.ctx.config.browser.profileDir, headless: true });
+      const browser = await this.launchBrowser({
+        engine: this.ctx.config.browser.engine,
+        profileDir: this.ctx.config.browser.profileDir,
+        executablePath: this.ctx.config.browser.executablePath,
+        headless: true,
+      });
       try {
         cookiesCleared = await browser.clearCookiesForHosts(hosts);
       } finally {
@@ -880,10 +885,16 @@ export class UiApp implements UiHost {
     url: string,
   ): Promise<ManualBrowserInfo> {
     if (this.runManager.isActive()) {
-      throw new ConfigError("Không thể mở Firefox thủ công khi tiến trình ứng tuyển đang chạy. Hãy chờ hoặc bấm Hủy trước.");
+      throw new ConfigError(
+        `Không thể mở ${browserLabel(this.ctx.config.browser.engine)} thủ công khi tiến trình ứng tuyển đang chạy. Hãy chờ hoặc bấm Hủy trước.`,
+      );
     }
     await this.closeManualBrowser();
-    const browser = await this.launchBrowser({ profileDir: this.ctx.config.browser.profileDir });
+    const browser = await this.launchBrowser({
+      engine: this.ctx.config.browser.engine,
+      profileDir: this.ctx.config.browser.profileDir,
+      executablePath: this.ctx.config.browser.executablePath,
+    });
     try {
       const page = await browser.goto(url);
       const info: ManualBrowserInfo = {

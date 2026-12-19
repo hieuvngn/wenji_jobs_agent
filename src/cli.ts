@@ -54,8 +54,8 @@ Queue & application:
   apply <jobRef...> [--dry-run] [--auto-submit] [--allow-resubmit] [--max n] [--cv file] [--doc id]
   apply --all [--dry-run] [--auto-submit] [--allow-resubmit] [--max n]
   ui [--port n] [--no-open]  Open the local desktop interface in your browser (no CLI needed)
-  login <platform>       Open visible Firefox for manual sign-in; session kept in profile
-  open <jobRef>          Manual-assisted: open the job in visible Firefox and wait
+  login <platform>       Open visible browser for manual sign-in; session kept in profile
+  open <jobRef>          Manual-assisted: open the job in visible browser and wait
   account login [--no-open]  Sign in to the website with PKCE and sync your data
   account status         Show website account, sync status, and job count
   account sync           Sync jobs and profile data from the website

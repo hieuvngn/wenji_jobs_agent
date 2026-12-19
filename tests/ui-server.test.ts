@@ -3,7 +3,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { FirefoxBrowser, FirefoxOpenOptions } from "../src/browser/session";
+import type { BrowserSession, BrowserOpenOptions } from "../src/browser/session";
 import { ensureHomeDirs, loadConfig, writeConfigFile } from "../src/config";
 import { createRedactor, SecretStore } from "../src/store/secrets";
 import { StateStore } from "../src/store/state-store";
@@ -172,7 +172,7 @@ async function startMockWebsite(): Promise<MockWebsite> {
 
 function fakeRunnerDeps(): ApplicationRunDeps {
   return {
-    openBrowser: async () => ({ close: async () => undefined }) as unknown as FirefoxBrowser,
+    openBrowser: async () => ({ close: async () => undefined }) as unknown as BrowserSession,
     applyJobFn: async (_deps, input) => {
       const report = {
         status: "ready" as const,
@@ -266,7 +266,7 @@ describe("standalone local UI server", () => {
       profile?: CandidateProfile;
       runnerDeps?: ApplicationRunDeps;
       env?: NodeJS.ProcessEnv;
-      launchBrowser?: (options: FirefoxOpenOptions) => Promise<FirefoxBrowser>;
+      launchBrowser?: (options: BrowserOpenOptions) => Promise<BrowserSession>;
     } = {},
   ) {
     home = makeTempDir();
@@ -485,7 +485,7 @@ describe("standalone local UI server", () => {
   it("logs out a platform, clears its cookies and keeps other platform logins", async () => {
     const clearedHosts: string[][] = [];
     let closed = false;
-    const launches: FirefoxOpenOptions[] = [];
+    const launches: BrowserOpenOptions[] = [];
     const fakeBrowser = {
       clearCookiesForHosts: async (hosts: readonly string[]) => {
         clearedHosts.push([...hosts]);
@@ -496,7 +496,7 @@ describe("standalone local UI server", () => {
       },
       context: {},
       goto: async () => ({ status: 200, url: "https://itviec.com/sign_in", title: "ITviec" }),
-    } as unknown as FirefoxBrowser;
+    } as unknown as BrowserSession;
     await startHarness({
       launchBrowser: async (options) => {
         launches.push(options);
