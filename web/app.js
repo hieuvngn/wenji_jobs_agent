@@ -364,7 +364,7 @@
                 <span id="sidebar-role">Tài khoản cá nhân</span>
               </div>
             </div>
-            <div class="version">Dữ liệu việc làm đọc read-only từ website Wenji jobs · v1.1.0</div>
+            <div class="version">Dữ liệu việc làm đọc read-only từ website Wenji jobs · v1.2.0</div>
           </div>
         </aside>
         <div class="main">
@@ -455,7 +455,7 @@
             <p>${
               profile
                 ? `Mục tiêu: <strong>${esc(profile.targetRole || "chưa đặt")}</strong> · ${esc(profile.targetLocation || "chưa đặt địa điểm")} · ${profile.skills ? `${profile.skills.confirmed}/${profile.skills.total} kỹ năng đã xác nhận` : ""}. Công cụ điền form trên Firefox hiển thị và luôn dừng lại để bạn xác nhận trước khi gửi.`
-                : esc(overview.profileError || "Vào Cài đặt để kiểm tra email tài khoản và kết nối cơ sở dữ liệu.")
+                : esc(overview.profileError || "Vào Cài đặt để đăng nhập website và đồng bộ dữ liệu.")
             }</p>
             <div class="hero-actions">
               <button type="button" class="btn btn-primary" data-action="navigate" data-view="jobs">${icon("search")} Tìm việc làm</button>

@@ -399,6 +399,35 @@ describe("standalone local UI server", () => {
     });
     expect(invalidTtl.status).toBe(400);
 
+    for (const badSiteUrl of ["ftp://x.example", "javascript:alert(1)", "not a url"]) {
+      const invalidSite = await api("/api/settings/config", {
+        method: "POST",
+        body: { siteUrl: badSiteUrl },
+      });
+      expect(invalidSite.status).toBe(400);
+    }
+    const afterInvalidSite = await api("/api/settings");
+    expect(afterInvalidSite.status).toBe(200);
+    const afterInvalidSiteData = (await afterInvalidSite.json()) as {
+      site: { fileSiteUrl: string };
+    };
+    expect(afterInvalidSiteData.site.fileSiteUrl).toBe("https://jobs.example.test");
+    const storedAfterInvalid = JSON.parse(fs.readFileSync(path.join(home, "config.json"), "utf8"));
+    expect(storedAfterInvalid.siteUrl).toBe("https://jobs.example.test");
+
+    const clearSite = await api("/api/settings/config", {
+      method: "POST",
+      body: { siteUrl: "" },
+    });
+    expect(clearSite.status).toBe(200);
+    const clearedData = (await clearSite.json()) as {
+      settings: { site: { fileSiteUrl: string; siteUrl: string } };
+    };
+    expect(clearedData.settings.site.fileSiteUrl).toBe("");
+    expect(clearedData.settings.site.siteUrl).toBe("http://127.0.0.1:1");
+    const storedAfterClear = JSON.parse(fs.readFileSync(path.join(home, "config.json"), "utf8"));
+    expect("siteUrl" in storedAfterClear).toBe(false);
+
     const keyRes = await api("/api/settings/llm-key", { method: "POST", body: { apiKey: "sk-ui-secret-12345" } });
     expect(keyRes.status).toBe(200);
     expect(((await keyRes.json()) as { hasKey: boolean }).hasKey).toBe(true);

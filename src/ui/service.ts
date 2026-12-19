@@ -16,6 +16,7 @@ import { recommendCommand } from "../commands/workflow";
 import {
   LLM_API_FORMAT_PRESETS,
   LLM_PROVIDER_PRESETS,
+  normalizeHttpUrl,
   readConfigFile,
   writeConfigFile,
   type ConfigFile,
@@ -470,13 +471,11 @@ export function updateSettingsConfig(homeDir: string, patch: SettingsPatch): voi
   const current = readConfigFile(homeDir);
   const next: ConfigFile = { ...current, ...(current.llm ? { llm: { ...current.llm } } : {}) };
 
-  const assignOptionalString = (key: "siteUrl", value: string | undefined) => {
-    if (value === undefined) return;
-    const trimmed = value.trim();
-    if (trimmed) next[key] = trimmed;
-    else delete next[key];
-  };
-  assignOptionalString("siteUrl", patch.siteUrl);
+  if (patch.siteUrl !== undefined) {
+    const trimmed = patch.siteUrl.trim();
+    if (trimmed) next.siteUrl = normalizeHttpUrl(trimmed, "siteUrl");
+    else delete next.siteUrl;
+  }
   if (patch.syncTtlMinutes !== undefined) next.syncTtlMinutes = patch.syncTtlMinutes;
 
   const llmPatch: ConfigFile["llm"] = { ...(next.llm ?? {}) };

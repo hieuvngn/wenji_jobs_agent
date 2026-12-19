@@ -175,7 +175,7 @@ function parseEnumValue<T extends string>(
   return normalized as T;
 }
 
-function normalizeHttpUrl(value: string, name: string): string {
+export function normalizeHttpUrl(value: string, name: string): string {
   const trimmed = value.trim();
   let parsed: URL;
   try {
