@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AgentError, CancelledError, ConfigError, RateLimitError } from "./errors";
 import { applyCommand, loginCommand, openCommand } from "./commands/apply";
+import { accountCommand } from "./commands/account";
 import { uiCommand } from "./commands/ui";
 import {
   jsonOutput,
@@ -55,6 +56,10 @@ Queue & application:
   ui [--port n] [--no-open]  Open the local desktop interface in your browser (no CLI needed)
   login <platform>       Open visible Firefox for manual sign-in; session kept in profile
   open <jobRef>          Manual-assisted: open the job in visible Firefox and wait
+  account login [--no-open]  Sign in to the website with PKCE and sync your data
+  account status         Show website account, sync status, and job count
+  account sync           Sync jobs and profile data from the website
+  account logout         Revoke the website token and clear the local sync cache
 
 Configuration & proof:
   doctor
@@ -186,6 +191,8 @@ async function dispatch(command: string, rest: string[], ctx: CliContext, global
       if (parsed.positionals.length > 1) throw new ConfigError("Usage: job-agent login <platform>");
       return loginCommand(ctx, parsed.positionals);
     }
+    case "account":
+      return accountCommand(ctx, rest);
     case "open": {
       const parsed = parseCommandArgs(rest, {});
       if (parsed.positionals.length > 1) throw new ConfigError("Usage: job-agent open <jobRef>");
