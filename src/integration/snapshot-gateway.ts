@@ -1,13 +1,24 @@
 import { ConfigError, NotFoundError } from "../errors";
-import type { CandidateProfile, JobPosting, JobQuery } from "../types";
+import type { CandidateProfile, JobPosting, JobQuery, SyncSnapshot } from "../types";
 import { readSnapshot } from "./sync-store";
 import type { PlatformGateway } from "./gateway";
 
+const MISSING_SNAPSHOT_MESSAGE =
+  "Chưa có dữ liệu đồng bộ từ website. Chạy `job-agent account login` hoặc đăng nhập trong giao diện.";
+
 export class SnapshotGateway implements PlatformGateway {
   constructor(private readonly syncDir: string) {}
-  private load() {
-    const snapshot = readSnapshot(this.syncDir);
-    if (!snapshot) throw new ConfigError("Chưa có dữ liệu đồng bộ từ website. Chạy `job-agent account login` hoặc đăng nhập trong giao diện.");
+  private load(): SyncSnapshot {
+    let snapshot: SyncSnapshot | null;
+    try {
+      snapshot = readSnapshot(this.syncDir);
+    } catch (error) {
+      if (error instanceof ConfigError) {
+        throw new ConfigError(`${MISSING_SNAPSHOT_MESSAGE} (${error.message})`);
+      }
+      throw error;
+    }
+    if (!snapshot) throw new ConfigError(MISSING_SNAPSHOT_MESSAGE);
     return snapshot;
   }
   async listJobs(query: JobQuery = {}): Promise<JobPosting[]> {

@@ -239,20 +239,51 @@ describe("account login", () => {
     expect(output).toContain(SYNCED_AT);
   });
 
-  it("rejects a callback with the wrong state and stores nothing", async () => {
+  it("ignores a callback with the wrong state and still completes with the valid callback", async () => {
     const site = await startMockSite();
     const { ctx, out } = makeContext(site.baseUrl);
 
     const promise = accountCommand(ctx, ["login", "--no-open"]);
-    const rejection = expect(promise).rejects.toBeInstanceOf(ConfigError);
     const isConnectUrl = (line: string) => line.startsWith(`${site.baseUrl}/job-agent/connect?`);
     const urlLine = await out.waitFor(isConnectUrl);
     const authorizeUrl = new URL(urlLine);
     const redirectUri = authorizeUrl.searchParams.get("redirect_uri")!;
+    const state = authorizeUrl.searchParams.get("state")!;
+
+    const stray = new URL(redirectUri);
+    stray.searchParams.set("code", "fake-code");
+    stray.searchParams.set("state", "wrong-state");
+    const strayResponse = await fetch(stray);
+    expect(strayResponse.status).toBe(400);
+    expect(site.state.tokenRequests).toHaveLength(0);
 
     const callback = new URL(redirectUri);
     callback.searchParams.set("code", "fake-code");
-    callback.searchParams.set("state", "wrong-state");
+    callback.searchParams.set("state", state);
+    const response = await fetch(callback);
+    expect(response.status).toBe(200);
+
+    expect(await promise).toBe(0);
+    expect(site.state.tokenRequests).toHaveLength(1);
+    expect(ctx.secrets.get(SITE_TOKEN_SECRET)).toBe(site.state.token);
+    expect(readSnapshot(ctx.config.syncDir)?.jobs.map((job) => job.id)).toEqual(["job-1"]);
+  });
+
+  it("prints Đã từ chối cấp quyền when consent is denied", async () => {
+    const site = await startMockSite();
+    const { ctx, out } = makeContext(site.baseUrl);
+
+    const promise = accountCommand(ctx, ["login", "--no-open"]);
+    const rejection = expect(promise).rejects.toThrow("Đã từ chối cấp quyền");
+    const isConnectUrl = (line: string) => line.startsWith(`${site.baseUrl}/job-agent/connect?`);
+    const urlLine = await out.waitFor(isConnectUrl);
+    const authorizeUrl = new URL(urlLine);
+    const redirectUri = authorizeUrl.searchParams.get("redirect_uri")!;
+    const state = authorizeUrl.searchParams.get("state")!;
+
+    const callback = new URL(redirectUri);
+    callback.searchParams.set("error", "access_denied");
+    callback.searchParams.set("state", state);
     const response = await fetch(callback);
     expect(response.status).toBe(400);
     await rejection;

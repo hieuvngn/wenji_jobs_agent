@@ -98,6 +98,8 @@ describe("SnapshotGateway", () => {
     fs.writeFileSync(snapshotPath(syncDir), "{not-json");
     const gateway = new SnapshotGateway(syncDir);
     await expect(gateway.listJobs()).rejects.toThrow(ConfigError);
+    await expect(gateway.listJobs()).rejects.toThrow(/Chưa có dữ liệu đồng bộ từ website/);
+    await expect(gateway.listJobs()).rejects.toThrow(/account login/);
   });
 
   it("throws NotFoundError when the snapshot has no candidate profile", async () => {

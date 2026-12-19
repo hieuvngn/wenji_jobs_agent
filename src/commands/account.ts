@@ -67,9 +67,9 @@ export async function openLoginCallbackServer(
     }
     const receivedState = url.searchParams.get("state") ?? "";
     if (!sameState(state, receivedState)) {
+      // A stray request (other tab, prefetch, wrong flow) must not abort the pending login.
       res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
       res.end("State đăng nhập không hợp lệ.");
-      settleReject(new ConfigError("State đăng nhập không hợp lệ."));
       return;
     }
     const error = url.searchParams.get("error");
@@ -77,7 +77,11 @@ export async function openLoginCallbackServer(
       const detail = url.searchParams.get("error_description") || error;
       res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
       res.end("Đăng nhập thất bại.");
-      settleReject(new ConfigError(`Đăng nhập website thất bại: ${detail}`));
+      settleReject(
+        new ConfigError(
+          error === "access_denied" ? "Đã từ chối cấp quyền" : `Đăng nhập website thất bại: ${detail}`,
+        ),
+      );
       return;
     }
     const code = url.searchParams.get("code");

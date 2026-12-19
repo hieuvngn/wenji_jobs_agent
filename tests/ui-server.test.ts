@@ -360,6 +360,11 @@ describe("standalone local UI server", () => {
     expect(data.llm.configured).toBe(false);
     expect(data.profile.name).toBe("Nguyễn Văn A");
     expect(data.platforms.length).toBeGreaterThan(10);
+    const siteCheck = (data.doctor.checks as Array<{ name: string; status: string; detail: string }>).find(
+      (check) => check.name === "site",
+    );
+    expect(siteCheck?.status).toBe("warn");
+    expect(siteCheck?.detail).toContain("job-agent doctor");
   });
 
   it("lists jobs, shows details, selects and skips through the API", async () => {
@@ -767,6 +772,7 @@ describe("standalone local UI server", () => {
     expect(site.state.tokenRequests[0]).toMatchObject({ code: site.state.expectedCode });
     expect(typeof site.state.tokenRequests[0]!.code_verifier).toBe("string");
     expect(server.app.context().secrets.get(SITE_TOKEN_SECRET)).toBe(site.state.token);
+    expect(server.app.context().redactor(site.state.token)).not.toContain(site.state.token);
     const snapshot = readSnapshot(server.app.context().config.syncDir);
     expect(snapshot?.account).toEqual(ACCOUNT);
     expect(snapshot?.jobs).toHaveLength(1);

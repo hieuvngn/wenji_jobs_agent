@@ -32,7 +32,9 @@ function cvSummary(profile: CandidateProfile): string {
   return "none";
 }
 
-export async function doctorCommand(ctx: CliContext): Promise<number> {
+export type DoctorOptions = { skipSiteProbe?: boolean };
+
+export async function doctorCommand(ctx: CliContext, options: DoctorOptions = {}): Promise<number> {
   const checks: Check[] = [];
   const nodeMajor = Number(process.versions.node.split(".")[0]);
   checks.push({
@@ -47,8 +49,16 @@ export async function doctorCommand(ctx: CliContext): Promise<number> {
     checks.push({ name: "home", status: "fail", detail: `${ctx.config.homeDir} is not writable` });
   }
 
-  const site = await checkSiteReachable(ctx.config.siteUrl);
-  checks.push({ name: "site", status: site.ok ? "ok" : "fail", detail: site.detail });
+  if (options.skipSiteProbe) {
+    checks.push({
+      name: "site",
+      status: "warn",
+      detail: "Chưa kiểm tra trực tuyến trong giao diện; chạy `job-agent doctor` để kiểm tra kết nối website.",
+    });
+  } else {
+    const site = await checkSiteReachable(ctx.config.siteUrl);
+    checks.push({ name: "site", status: site.ok ? "ok" : "fail", detail: site.detail });
+  }
   const status = getAccountStatus({ config: ctx.config, secrets: ctx.secrets });
   if (!status.hasToken && !status.account)
     checks.push({ name: "account", status: "warn", detail: "Chưa đồng bộ website; chạy `job-agent account login`" });

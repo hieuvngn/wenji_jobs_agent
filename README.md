@@ -116,7 +116,7 @@ Hoặc tạo `~/.personal-job-agent/config.json`:
 }
 ```
 
-Schema `config.json` là strict: khi nâng cấp từ v1.1.0, xoá các khoá cũ `ownerEmail`, `ownerId` khỏi `config.json` (không còn được hỗ trợ) để tool khởi động bình thường. `JOB_AGENT_HOME` đổi thư mục lưu trữ (mặc định `~/.personal-job-agent`). Xem bảng biến đầy đủ trong `docs/job-agent/04-setup-and-firefox-guide.md`.
+Schema `config.json` là strict với khoá lạ, nhưng khi đọc file tool tự động bỏ qua các khoá legacy từ v1.1.0 (`ownerEmail`, `ownerId`, `databaseUrl`, `objectStorageRoot`, `owner`) — không cần xoá thủ công khi nâng cấp. `JOB_AGENT_HOME` đổi thư mục lưu trữ (mặc định `~/.personal-job-agent`). Xem bảng biến đầy đủ trong `docs/job-agent/04-setup-and-firefox-guide.md`.
 
 ## 5. Giao diện đồ hoạ (không cần gõ lệnh)
 

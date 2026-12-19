@@ -953,6 +953,8 @@ export class UiApp implements UiHost {
         clientName: "job-agent-ui",
       });
       this.ctx.secrets.set(SITE_TOKEN_SECRET, exchanged.token);
+      // Rebuild the redactor so the new site token is masked in later errors/logs.
+      await this.reloadContext();
     } catch (error) {
       const message = this.ctx.redactor(error instanceof Error ? error.message : String(error));
       this.sendRedirect(res, `/?account=error&message=${encodeURIComponent(message)}`);

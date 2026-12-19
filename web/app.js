@@ -87,6 +87,7 @@
     settingsError: null,
     lastCvAttachment: null,
     modal: null,
+    pendingAuthorizeUrl: null,
     confirmBusy: false,
     sseConnected: false,
     busy: new Set(),
@@ -428,7 +429,9 @@
       <button type="button" class="btn btn-sm" data-action="navigate" data-view="dashboard" title="Trạng thái hệ thống">${
         siteCheck?.status === "ok"
           ? `<span class="badge success no-dot">Site OK</span>`
-          : `<span class="badge danger no-dot">Site lỗi</span>`
+          : siteCheck?.status === "warn"
+            ? `<span class="badge warn no-dot">Chưa kiểm tra site</span>`
+            : `<span class="badge danger no-dot">Site lỗi</span>`
       }</button>
       <button type="button" class="btn btn-icon btn-ghost" data-action="refresh" title="Làm mới dữ liệu" aria-label="Làm mới dữ liệu">${icon("refresh")}</button>`;
   }
@@ -1296,6 +1299,7 @@
     const account = acc.account;
     const site = settings.site || {};
     if (!acc.hasToken) {
+      const loginUrl = state.pendingAuthorizeUrl ? safeUrl(state.pendingAuthorizeUrl) : "";
       return `<section class="card settings-section">
         <h2>Tài khoản website</h2>
         <p class="section-desc">Đăng nhập bằng Google trên website để đồng bộ tin tuyển dụng, CV và hồ sơ cá nhân.</p>
@@ -1305,6 +1309,9 @@
           <button type="submit" class="btn">Lưu địa chỉ</button>
           <button type="button" class="btn btn-primary" data-action="account-login">${icon("login")} Đăng nhập với Google (website)</button>
         </form>
+        ${loginUrl && loginUrl !== "#" ? `<div class="notice mt-8">
+          Nếu trình duyệt không tự mở, <a href="${esc(loginUrl)}" target="_blank" rel="noopener noreferrer">bấm vào đây để đăng nhập Google</a>.
+        </div>` : ""}
         ${acc.syncWarning || acc.error ? `<div class="notice mt-8">${esc(acc.syncWarning || acc.error)}</div>` : ""}
       </section>`;
     }
@@ -2063,7 +2070,9 @@
             showToast("Không tạo được liên kết đăng nhập website.", "error");
             return;
           }
-          showToast("Đã mở trang đăng nhập Google trên trình duyệt. Hoàn tất đăng nhập rồi quay lại đây.", "success");
+          state.pendingAuthorizeUrl = result.authorizeUrl;
+          renderView();
+          showToast("Đã yêu cầu mở trang đăng nhập Google. Nếu trình duyệt không tự mở, bấm liên kết trong thẻ Tài khoản website.", "success");
         });
         return;
       }
@@ -2084,6 +2093,7 @@
         if (!window.confirm("Đăng xuất và xoá dữ liệu đồng bộ cục bộ?")) return;
         await guarded(el, async () => {
           await apiFetch("/api/account/logout", { method: "POST", body: {} });
+          state.pendingAuthorizeUrl = null;
           await refreshLocal({ settings: true });
           showToast("Đã đăng xuất và xoá dữ liệu đồng bộ cục bộ.", "success");
         });
@@ -2568,6 +2578,7 @@
     const params = new URLSearchParams(window.location.search);
     const account = params.get("account");
     if (!account) return;
+    state.pendingAuthorizeUrl = null;
     const message = params.get("message");
     const sync = params.get("sync");
     params.delete("account");

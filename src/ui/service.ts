@@ -96,7 +96,7 @@ export function listPlatforms(ctx: CliContext) {
 export async function getDoctor(ctx: CliContext) {
   const result = await runJsonCommand<{ ok: boolean; checks: Array<{ name: string; status: string; detail: string }> }>(
     ctx,
-    (shadow) => doctorCommand(shadow),
+    (shadow) => doctorCommand(shadow, { skipSiteProbe: true }),
   );
   return { ok: Boolean(result.data?.ok), checks: result.data?.checks ?? [], code: result.code };
 }

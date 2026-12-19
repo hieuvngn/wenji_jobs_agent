@@ -300,6 +300,30 @@ describe("config", () => {
     expect(() => loadConfig({ env: { JOB_AGENT_SITE_URL: "ftp://bad" }, homeDir: home, skipEnvFile: true })).toThrow();
   });
 
+  it("tolerates legacy v1.1.0 config keys on load but still rejects unknown keys", () => {
+    const home = makeTempDir();
+    fs.writeFileSync(
+      path.join(home, "config.json"),
+      JSON.stringify({
+        ownerEmail: "legacy@example.com",
+        ownerId: "11111111-1111-4111-8111-111111111111",
+        databaseUrl: "postgresql://legacy",
+        objectStorageRoot: "/tmp/legacy",
+        owner: { email: "legacy@example.com" },
+        siteUrl: "https://legacy.example",
+        maxApplicationsPerHour: 4,
+      }),
+    );
+    const loaded = loadConfig({ env: {}, homeDir: home, skipEnvFile: true });
+    expect(loaded.siteUrl).toBe("https://legacy.example");
+    expect(loaded.maxApplicationsPerHour).toBe(4);
+    expect("ownerEmail" in loaded).toBe(false);
+    expect("ownerId" in loaded).toBe(false);
+
+    fs.writeFileSync(path.join(home, "config.json"), JSON.stringify({ siteUrl: "https://ok.example", tirpo: true }));
+    expect(() => loadConfig({ env: {}, homeDir: home, skipEnvFile: true })).toThrow(/Invalid/);
+  });
+
   it("rejects invalid numbers and creates private home dirs", () => {
     expect(() =>
       loadConfig({

@@ -203,6 +203,8 @@ function parseBool(value: string | undefined): boolean | undefined {
   return undefined;
 }
 
+const LEGACY_CONFIG_KEYS = ["ownerEmail", "ownerId", "databaseUrl", "objectStorageRoot", "owner"] as const;
+
 export function readConfigFile(homeDir: string): ConfigFile {
   const configPath = path.join(homeDir, "config.json");
   if (!fs.existsSync(configPath)) return {};
@@ -211,6 +213,11 @@ export function readConfigFile(homeDir: string): ConfigFile {
     parsed = JSON.parse(fs.readFileSync(configPath, "utf8"));
   } catch (error) {
     throw new ConfigError(`Cannot parse ${configPath}: ${(error as Error).message}`);
+  }
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+    const record = { ...(parsed as Record<string, unknown>) };
+    for (const key of LEGACY_CONFIG_KEYS) delete record[key];
+    parsed = record;
   }
   const result = configFileSchema.safeParse(parsed);
   if (!result.success) {
