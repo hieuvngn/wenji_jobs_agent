@@ -366,7 +366,7 @@
                 <span id="sidebar-role">Tài khoản cá nhân</span>
               </div>
             </div>
-            <div class="version">Dữ liệu việc làm đọc read-only từ website Wenji jobs · v1.2.0</div>
+            <div class="version">Dữ liệu đồng bộ từ website Wenji jobs · v1.2.0</div>
           </div>
         </aside>
         <div class="main">

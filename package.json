@@ -1,9 +1,9 @@
 {
   "name": "personal-job-agent",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Standalone Personal AI Job Application Tool — reuses project data read-only and Firefox (Playwright) for assisted/auto form filling.",
+  "description": "Standalone Personal AI Job Application Tool — syncs website data via Google login and drives Firefox (Playwright) for assisted/auto form filling.",
   "bin": {
     "job-agent": "./bin/job-agent.mjs"
   },
