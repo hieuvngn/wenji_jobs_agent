@@ -1,0 +1,43 @@
+# Third-party notices
+
+This tool (`job-agent/`) adapts core ideas, prompt structure and site plugin instructions from **AIHawk / Jobs_Applier_AI_Agent**:
+
+- Upstream repository: https://github.com/hieuvngn/Jobs_Applier_AI_Agent (fork of https://github.com/feder-cr/Jobs_Applier_AI_Agent)
+- Commit adapted: `7dddf39a54e95fb2e3d3c10fa41e230af9179b95` (2026-12-10, AIHawk 1.0.0)
+- Copyright (c) 2026 feder-cr
+- License: MIT
+
+Adapted parts:
+
+- The form-filling tool loop, `finish_form` contract, blocked/missing classification, loop watch (idle/repetition) and dry-run/proof concepts from `src/aihawk/apply.py` (rewritten in TypeScript for direct Playwright Firefox control).
+- System/verification prompt rules from `src/aihawk/apply.py` (rewritten; CAPTCHA clicking, account creation and mailbox reading intentionally removed).
+- ATS plugin Markdown instructions in `job-agent/src/plugins/ats/*.md` adapted from `src/aihawk/plugins/*.md` (modified: tool names mapped to this tool's browser tools, CAPTCHA ticking/account creation/mailbox instructions removed).
+- Encrypted local secret storage pattern inspired by `src/aihawk/secret.py` (reimplemented with Node AES-256-GCM).
+
+Not copied or used: the Hugging Face job dataset/pipeline, DuckDB library, Python TUI, telemetry, proxy sponsorships, Gmail/Outlook mailbox automation.
+
+## AIHawk MIT License
+
+```
+MIT License
+
+Copyright (c) 2026 feder-cr
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
