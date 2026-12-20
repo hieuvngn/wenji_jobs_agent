@@ -79,7 +79,7 @@ const configFileSchema = z
     browser: z
       .object({
         engine: z.enum(BROWSER_ENGINES).optional(),
-        executablePath: z.string().min(1).optional(),
+        executablePath: z.string().optional(),
       })
       .strict()
       .optional(),
@@ -367,7 +367,7 @@ export function loadConfig(overrides: ConfigOverrides = {}): RuntimeConfig {
   const browserExecutablePath =
     overrides.browserExecutablePath?.trim() ||
     env.JOB_AGENT_BROWSER_EXECUTABLE_PATH?.trim() ||
-    fileConfig.browser?.executablePath ||
+    fileConfig.browser?.executablePath?.trim() ||
     null;
   const browserProfile = browserProfileDir(homeDir, browserEngine);
 

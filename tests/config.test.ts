@@ -56,6 +56,24 @@ describe("config", () => {
     ).toThrow(ConfigError);
   });
 
+  it("accepts empty browser.executablePath in config.json and normalizes it to null", () => {
+    const home = makeTempDir();
+    fs.writeFileSync(
+      path.join(home, "config.json"),
+      JSON.stringify({ browser: { engine: "chrome", executablePath: "" } }),
+    );
+    const empty = loadConfig({ env: {}, homeDir: home, skipEnvFile: true });
+    expect(empty.browser.engine).toBe("chrome");
+    expect(empty.browser.executablePath).toBeNull();
+
+    fs.writeFileSync(
+      path.join(home, "config.json"),
+      JSON.stringify({ browser: { engine: "chrome", executablePath: "   " } }),
+    );
+    const whitespace = loadConfig({ env: {}, homeDir: home, skipEnvFile: true });
+    expect(whitespace.browser.executablePath).toBeNull();
+  });
+
   it("loads config.json and lets JOB_AGENT_* env override it", () => {
     const home = makeTempDir();
     fs.writeFileSync(

@@ -2567,10 +2567,10 @@
     if (form.id === "browser-config-form") {
       const values = Object.fromEntries(new FormData(form).entries());
       const browserEngine = String(values.browserEngine ?? "firefox");
-      const body = {
-        browserEngine,
-        browserExecutablePath: browserEngine === "firefox" ? "" : String(values.browserExecutablePath ?? "").trim(),
-      };
+      const body = { browserEngine };
+      if (browserEngine !== "firefox") {
+        body.browserExecutablePath = String(values.browserExecutablePath ?? "").trim();
+      }
       const submit = form.querySelector('button[type="submit"]');
       if (submit) submit.disabled = true;
       try {
@@ -2581,6 +2581,9 @@
         updateShell();
         showToast("Đã lưu trình duyệt.", "success");
       } catch (error) {
+        await Promise.allSettled([loadOverview(), loadSettings()]);
+        renderView();
+        updateShell();
         showToast(error.message, "error");
       } finally {
         if (submit) submit.disabled = false;
@@ -2895,7 +2898,7 @@
       const savedPath = form?.dataset.configuredPath ?? state.settings?.browser?.configuredPath ?? "";
       const detected = state.settings?.browser?.detected || {};
       if (pathInput instanceof HTMLInputElement) {
-        pathInput.value = target.value === "firefox" ? "" : target.value === savedEngine ? savedPath : "";
+        pathInput.value = target.value === "firefox" ? "" : target.value === savedEngine || savedEngine === "firefox" ? savedPath : "";
         pathInput.placeholder = target.value === "firefox" ? "" : detected[target.value]?.path || "/path/to/chrome-or-brave";
       }
       if (pathField instanceof HTMLElement) pathField.hidden = target.value === "firefox";

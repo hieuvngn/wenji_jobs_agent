@@ -269,10 +269,11 @@ describe("standalone local UI server", () => {
       env?: NodeJS.ProcessEnv;
       launchBrowser?: (options: BrowserOpenOptions) => Promise<BrowserSession>;
       resolveBrowser?: (engine: BrowserEngine, options?: ResolveBrowserBinaryOptions) => BrowserBinaryResolution;
+      config?: Parameters<typeof writeConfigFile>[1];
     } = {},
   ) {
     home = makeTempDir();
-    writeConfigFile(home, {});
+    writeConfigFile(home, options.config ?? {});
     const env: NodeJS.ProcessEnv = { JOB_AGENT_SITE_URL: "http://127.0.0.1:1", ...(options.env ?? {}) };
     gateway = new FakeGateway(options.jobs ?? [makeJob()], options.profile ?? makeProfile());
     started = await startUiServer({
@@ -1429,6 +1430,41 @@ describe("standalone local UI server", () => {
       body: { browserEngine: "safari" },
     });
     expect(invalidEngine.status).toBe(400);
+  });
+
+  it("preserves the Chrome executable path when switching to Firefox", async () => {
+    const dir = makeTempDir();
+    const chromePath = path.join(dir, "chrome");
+    fs.writeFileSync(chromePath, "#!/bin/sh\n");
+    fs.chmodSync(chromePath, 0o755);
+    await startHarness({
+      config: { browser: { engine: "chrome", executablePath: chromePath } },
+      resolveBrowser: (engine, options) => {
+        if (engine === "firefox") return { engine, path: "/playwright/firefox", source: "playwright" as const };
+        if (options?.configuredPath === chromePath) {
+          return { engine, path: chromePath, source: "manual" as const };
+        }
+        return { engine, path: null, source: null };
+      },
+    });
+
+    const response = await api("/api/settings/config", {
+      method: "POST",
+      body: { browserEngine: "firefox" },
+    });
+    expect(response.status).toBe(200);
+    const data = (await response.json()) as {
+      settings: { browser: { engine: string; configuredPath: string; resolvedPath: string | null } };
+    };
+    expect(data.settings.browser).toMatchObject({
+      engine: "firefox",
+      configuredPath: chromePath,
+      resolvedPath: "/playwright/firefox",
+    });
+    const written = JSON.parse(fs.readFileSync(path.join(home, "config.json"), "utf8")) as {
+      browser: { engine: string; executablePath?: string };
+    };
+    expect(written.browser).toEqual({ engine: "firefox", executablePath: chromePath });
   });
 
   it("blocks changing browser while the manual browser is open", async () => {
