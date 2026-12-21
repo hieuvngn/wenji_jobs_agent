@@ -2,7 +2,7 @@
 
 Công cụ độc lập (Node/TypeScript, CLI + **giao diện web cục bộ**) giúp cá nhân tự động tìm, đánh giá và ứng tuyển việc làm bằng **trình duyệt hiển thị** (**Firefox** mặc định qua Playwright, hoặc **Google Chrome**/**Brave** đã cài trên máy). Tool đồng bộ **một chiều website → tool** dữ liệu việc làm/CV/hồ sơ từ website Wenji jobs qua **đăng nhập Google** (Bearer token cấp qua trang đồng ý), lưu snapshot cục bộ, và tái sử dụng core của [AIHawk / Jobs_Applier_AI_Agent](https://github.com/hieuvngn/Jobs_Applier_AI_Agent) (vòng lặp LLM điền form, plugin ATS, xác minh sau khi gửi, proof/redaction).
 
-- **Không phải module của website**: tool không import `src/` lúc chạy và website vẫn hoạt động bình thường khi tool không cài/không chạy/lỗi. Website chỉ thêm các route đồng bộ `/api/job-agent/*`, trang đồng ý `/job-agent/connect` và bảng token riêng.
+- **Không phải module của website**: tool không import `src/` lúc chạy và website vẫn hoạt động bình thường khi tool không cài/không chạy/lỗi. Website chỉ thêm các route đồng bộ `/api/job-agent/*`, trang đồng ý `/job-agent/connect` và bảng token riêng. Repo tool tự chứa: các module resume/matching dùng chung được vendor trong `src/website/`.
 - **Giao diện đồ hoạ cục bộ**: `job-agent ui` mở web UI tại `127.0.0.1` (token ngẫu nhiên mỗi lần chạy, cookie `HttpOnly`/`SameSite=Strict`), hoặc tạo lối tắt Desktop/menu bằng `npm run install-desktop` — dùng bằng nút bấm, không cần gõ lệnh.
 - **Không crawl lại việc làm**: đồng bộ tin tuyển dụng công khai ACTIVE (kèm full JD) từ website qua API có Bearer token.
 - **Không đọc PostgreSQL trực tiếp**: tool không dùng `DATABASE_URL`, không cần role DB chỉ đọc; mọi lệnh đọc dữ liệu qua snapshot đã đồng bộ (`~/.personal-job-agent/sync/`).
@@ -10,14 +10,14 @@ Công cụ độc lập (Node/TypeScript, CLI + **giao diện web cục bộ**) 
 - **Hoạt động offline sau khi đã đồng bộ**: đọc snapshot vẫn chạy khi mất mạng; khi snapshot cũ cần đồng bộ lại mà không kết nối được, tool dùng snapshot cũ kèm cảnh báo.
 - **An toàn mặc định**: hỏi xác nhận trước khi gửi, không tự gửi nếu thiếu xác nhận, không vượt CAPTCHA/MFA, không tự đăng nhập/tạo tài khoản trên nền tảng tuyển dụng, giới hạn 5 đơn/giờ và 20 đơn/ngày, chống gửi trùng.
 
-Tài liệu chi tiết (nằm trong gói tải xuống):
+Tài liệu chi tiết (trong `docs/` của repo này và trong gói tải xuống):
 
-- `docs/job-agent/01-source-repository-audit.md` — phân tích repo nguồn AIHawk.
-- `docs/job-agent/02-integration-architecture.md` — kiến trúc tích hợp website API + sync client + snapshot gateway.
-- `docs/job-agent/03-platform-compatibility.md` — bảng tương thích 17 nền tảng + ATS.
-- `docs/job-agent/04-setup-and-firefox-guide.md` — cài đặt, đăng nhập Google/website, cấu hình trình duyệt/tài khoản.
-- `docs/job-agent/05-test-report.md` — kết quả kiểm thử thực tế.
-- `docs/job-agent/06-changes-and-limitations.md` — file thay đổi, giới hạn, việc chưa kiểm chứng.
+- `docs/01-source-repository-audit.md` — phân tích repo nguồn AIHawk.
+- `docs/02-integration-architecture.md` — kiến trúc tích hợp website API + sync client + snapshot gateway.
+- `docs/03-platform-compatibility.md` — bảng tương thích 17 nền tảng + ATS.
+- `docs/04-setup-and-firefox-guide.md` — cài đặt, đăng nhập Google/website, cấu hình trình duyệt/tài khoản.
+- `docs/05-test-report.md` — kết quả kiểm thử thực tế.
+- `docs/06-changes-and-limitations.md` — file thay đổi, giới hạn, việc chưa kiểm chứng.
 
 ## 1. Yêu cầu
 
@@ -30,8 +30,9 @@ Tài liệu chi tiết (nằm trong gói tải xuống):
 
 ## 2. Cài đặt
 
+Từ repo tool (clone riêng), chạy tại thư mục gốc repo; từ gói tải xuống, `cd job-agent` trước.
+
 ```bash
-cd job-agent
 npm install
 npx playwright install firefox   # chỉ cần cho Firefox (mặc định); Chrome/Brave dùng bản cài hệ thống
 ```
@@ -121,7 +122,7 @@ Hoặc tạo `~/.personal-job-agent/config.json`:
 }
 ```
 
-Schema `config.json` là strict với khoá lạ, nhưng khi đọc file tool tự động bỏ qua các khoá legacy từ v1.1.0 (`ownerEmail`, `ownerId`, `databaseUrl`, `objectStorageRoot`, `owner`) — không cần xoá thủ công khi nâng cấp. `JOB_AGENT_HOME` đổi thư mục lưu trữ (mặc định `~/.personal-job-agent`). Xem bảng biến đầy đủ trong `docs/job-agent/04-setup-and-firefox-guide.md`.
+Schema `config.json` là strict với khoá lạ, nhưng khi đọc file tool tự động bỏ qua các khoá legacy từ v1.1.0 (`ownerEmail`, `ownerId`, `databaseUrl`, `objectStorageRoot`, `owner`) — không cần xoá thủ công khi nâng cấp. `JOB_AGENT_HOME` đổi thư mục lưu trữ (mặc định `~/.personal-job-agent`). Xem bảng biến đầy đủ trong `docs/04-setup-and-firefox-guide.md`.
 
 ## 5. Chọn trình duyệt
 
@@ -288,14 +289,13 @@ Tool không ghi mật khẩu/cookie/token vào log, không click/solve CAPTCHA, 
 - **Chỉ hỗ trợ redirect loopback**: không đăng nhập từ thiết bị từ xa; cần website truy cập được từ máy lần đầu để đăng nhập/đồng bộ.
 - **Không đọc PostgreSQL**: không còn `DATABASE_URL`/`JOB_AGENT_OWNER_EMAIL`/`JOB_AGENT_OWNER_ID`; nếu chưa đồng bộ, các lệnh cần dữ liệu sẽ yêu cầu đăng nhập/đồng bộ trước.
 - **Chọn trình duyệt**: chỉ hỗ trợ Playwright Firefox (mặc định) và Google Chrome/Brave cài trên hệ thống; không kèm Chromium bundle, không hỗ trợ Edge/Opera/Safari, không tự fallback sang trình duyệt khác khi trình duyệt đã chọn thiếu/hỏng. Mỗi trình duyệt có profile và trạng thái đăng nhập riêng nên khi đổi trình duyệt phải đăng nhập lại thủ công từng nền tảng.
-- Các giới hạn khác về nền tảng tuyển dụng, CAPTCHA/MFA, chất lượng LLM và giao diện xem `docs/job-agent/06-changes-and-limitations.md`.
+- Các giới hạn khác về nền tảng tuyển dụng, CAPTCHA/MFA, chất lượng LLM và giao diện xem `docs/06-changes-and-limitations.md`.
 
 ## 11. Phát triển & kiểm thử
 
 ```bash
-cd job-agent
 npm run typecheck
 npm test
 ```
 
-Bộ test gồm unit test cho store/secrets/matching/llm/adapters/form engine/submit/apply; test đồng bộ website (`website-sync.test.ts` với HTTP server giả lập: PKCE, đổi code, phân trang, tải CV, 401 giữ snapshot cũ, revoke), `sync-store.test.ts`, `snapshot-gateway.test.ts`, config strict; test CLI `account login/status/sync/logout` và `doctor`; test tích hợp API giao diện (auth token, jobs, queue, settings, account login callback/sync/logout, mã hoá LLM key, luồng apply có xác nhận/hủy/bằng chứng) và test tích hợp Firefox thật với form local (upload CV, submit, xác nhận, screenshot, cookie persistence); test chọn trình duyệt (cấu hình/env `browser`, resolver tự phát hiện/đường dẫn thủ công cho Chrome/Brave, `BrowserSession`, profile riêng, `browser-logins.json` v2 theo engine, API Cài đặt Trình duyệt, doctor). Phía website có test cho service/routes/connect page/safe-return-to. Xem `docs/job-agent/05-test-report.md` (báo cáo ngày 2026-12-18 cho nền tảng 1.1.0) và `docs/job-agent/06-changes-and-limitations.md`.
+Bộ test gồm unit test cho store/secrets/matching/llm/adapters/form engine/submit/apply; test đồng bộ website (`website-sync.test.ts` với HTTP server giả lập: PKCE, đổi code, phân trang, tải CV, 401 giữ snapshot cũ, revoke), `sync-store.test.ts`, `snapshot-gateway.test.ts`, config strict; test CLI `account login/status/sync/logout` và `doctor`; test tích hợp API giao diện (auth token, jobs, queue, settings, account login callback/sync/logout, mã hoá LLM key, luồng apply có xác nhận/hủy/bằng chứng) và test tích hợp Firefox thật với form local (upload CV, submit, xác nhận, screenshot, cookie persistence); test chọn trình duyệt (cấu hình/env `browser`, resolver tự phát hiện/đường dẫn thủ công cho Chrome/Brave, `BrowserSession`, profile riêng, `browser-logins.json` v2 theo engine, API Cài đặt Trình duyệt, doctor). Phía website có test cho service/routes/connect page/safe-return-to. Xem `docs/05-test-report.md` (báo cáo ngày 2026-12-18 cho nền tảng 1.1.0) và `docs/06-changes-and-limitations.md`.

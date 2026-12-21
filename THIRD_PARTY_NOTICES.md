@@ -25,6 +25,10 @@ The local web UI (`job-agent/web/fonts/`, subsetted `.woff2` files) bundles font
 - **Red Hat Mono** — Copyright 2021 Red Hat, Inc. (https://github.com/RedHatOfficial/RedHatFont), SIL Open Font License 1.1.
 - **Material Symbols Outlined** (icon subset) — Copyright Google LLC (https://github.com/google/material-design-icons), Apache License 2.0.
 
+## Shared resume/matching modules
+
+`src/website/` vendors resume and matching modules shared with the Wenji jobs web app so this repository is self-contained. Resume schema, templates and HTML rendering are adapted from Reactive Resume (MIT, Copyright (c) 2026 Amruth Pillai); skill lexicon, matching and taxonomy modules are original project code. Original file headers are preserved.
+
 ## AIHawk MIT License
 
 ```
