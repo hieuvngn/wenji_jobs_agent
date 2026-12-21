@@ -97,39 +97,33 @@
   };
 
   const ICONS = {
-    dashboard:
-      '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-    briefcase:
-      '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>',
-    queue:
-      '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
-    firefox:
-      '<circle cx="12" cy="12" r="9"/><path d="M3.6 9c2.7.6 6.4-.2 8.4-3 2.8 2 5 5 5.2 8.2-.2 3.2-2.4 5.8-5.2 5.8-3.7 0-6.7-3-6.7-6.8 0-1.4.4-2.6 1-3.7"/><path d="M9 15c1.5 1.2 3.7 1.4 5.5.4"/>',
-    settings:
-      '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
-    refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',
-    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-    sparkles:
-      '<path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z"/><path d="M19 15.5 20 18l2.5 1L20 20l-1 2.5L18 20l-2.5-1L18 18l1-2.5Z"/>',
-    play: '<path d="m8 5 11 7-11 7V5Z"/>',
-    x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-    alert: '<path d="M12 4 2.7 20h18.6L12 4Z"/><path d="M12 10v4M12 17.5v.2"/>',
-    external:
-      '<path d="M14 4h6v6M20 4l-9 9"/><path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/>',
-    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/>',
-    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14 9l2 2"/>',
-    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-    trash: '<path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-    login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/>',
-    logout: '<path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
-    monitor: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    dashboard: "grid_view",
+    briefcase: "work_outline",
+    queue: "format_list_bulleted",
+    firefox: "public",
+    settings: "tune",
+    refresh: "refresh",
+    search: "search",
+    sparkles: "auto_awesome",
+    play: "play_arrow",
+    x: "close",
+    check: "check",
+    alert: "warning",
+    external: "open_in_new",
+    file: "description",
+    key: "key",
+    lock: "lock",
+    trash: "delete",
+    clock: "schedule",
+    arrow: "arrow_forward",
+    login: "login",
+    logout: "logout",
+    monitor: "monitoring",
   };
 
-  function icon(name) {
-    return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+  function icon(name, extraClass = "") {
+    const glyph = ICONS[name] || name;
+    return `<span class="material-symbols-outlined${extraClass ? ` ${extraClass}` : ""}" aria-hidden="true">${esc(glyph)}</span>`;
   }
 
   function esc(value) {
@@ -217,14 +211,24 @@
     }, type === "error" ? 6500 : 4200);
   }
 
+  const STATUS_TONES = {
+    pending: "warning",
+    processing: "info",
+    applied: "success",
+    failed: "error",
+    requires_action: "primary",
+    skipped: "neutral",
+    cancelled: "neutral",
+  };
+
   function statusBadge(status, extraClass = "") {
     const label = STATUS_LABELS[status] || status || "—";
-    const cls = status === "requires_action" ? "requires_action" : status || "neutral";
-    return `<span class="badge ${esc(cls)} ${extraClass}">${esc(label)}</span>`;
+    const tone = STATUS_TONES[status] || "neutral";
+    return `<span class="badge badge-${esc(tone)}${extraClass ? ` ${esc(extraClass)}` : ""}"><span class="badge-dot" aria-hidden="true"></span>${esc(label)}</span>`;
   }
 
   function levelBadge(level) {
-    return `<span class="badge no-dot neutral">Mức ${esc(level || "?")}</span>`;
+    return `<span class="badge badge-neutral">Mức ${esc(level || "?")}</span>`;
   }
 
   function platformById(id) {
@@ -271,6 +275,12 @@
 
   function currentBrowserEngine() {
     return state.overview?.browserEngine || state.browser?.engine || state.settings?.browser?.engine || "firefox";
+  }
+
+  function shortBrowserName(engine = currentBrowserEngine()) {
+    if (engine === "chrome") return "Google Chrome";
+    if (engine === "brave") return "Brave";
+    return "Firefox";
   }
 
   function currentBrowserLabel() {
@@ -364,64 +374,128 @@
   // ---------------------------------------------------------------------------
 
   const PAGE_META = {
-    dashboard: { title: "Tổng quan", sub: "Bảng điều khiển cá nhân cho tìm việc và ứng tuyển có xác nhận." },
-    jobs: { title: "Việc làm", sub: "Tìm việc từ dữ liệu Wenji jobs và để AI xếp hạng mức độ phù hợp." },
-    queue: { title: "Hàng đợi ứng tuyển", sub: "Chọn việc, chạy tự động trên trình duyệt và theo dõi kết quả kèm bằng chứng." },
-    firefox: { title: "Trình duyệt & đăng nhập", sub: "Mở trình duyệt hiển thị để đăng nhập thủ công; phiên được lưu trong profile bền." },
-    settings: { title: "Cài đặt", sub: "Hồ sơ, LLM, CV, câu trả lời và giới hạn an toàn của tool." },
+    dashboard: {
+      icon: "grid_view",
+      title: "Tổng quan",
+      sub: "Bảng điều khiển cá nhân cho tìm việc và ứng tuyển có xác nhận.",
+    },
+    jobs: {
+      icon: "work_outline",
+      title: "Việc làm",
+      sub: "Tìm việc từ dữ liệu Wenji jobs và để AI xếp hạng mức độ phù hợp.",
+    },
+    queue: {
+      icon: "format_list_bulleted",
+      title: "Hàng đợi ứng tuyển",
+      sub: "Chọn việc, chạy tự động trên trình duyệt và theo dõi kết quả kèm bằng chứng.",
+    },
+    firefox: {
+      icon: "public",
+      title: "Trình duyệt & đăng nhập",
+      sub: "Mở trình duyệt hiển thị để đăng nhập thủ công; phiên được lưu trong profile bền.",
+    },
+    settings: {
+      icon: "tune",
+      title: "Cài đặt",
+      sub: "Hồ sơ, LLM, CV, câu trả lời và giới hạn an toàn của tool.",
+    },
   };
 
   function renderShell() {
     const app = document.getElementById("app");
     const meta = PAGE_META[state.view] || PAGE_META.dashboard;
+    const version = state.overview?.app?.version || "1.2.0";
+    const active = (view) => (state.view === view ? ' active" aria-current="page' : "");
     app.className = "";
     app.innerHTML = `
-      <div class="app-shell">
+      <div class="shell">
+        <div class="ambient-orbs" aria-hidden="true">
+          <span class="orb orb-primary"></span>
+          <span class="orb orb-secondary"></span>
+          <span class="orb orb-info"></span>
+        </div>
+        <svg class="doodle-wallpaper" aria-hidden="true">
+          <defs>
+            <pattern id="doodle-wallpaper" width="160" height="160" patternUnits="userSpaceOnUse">
+              <circle cx="28" cy="28" r="8" fill="none" stroke="currentColor" stroke-width="1.4"></circle>
+              <path d="M96 20 L102 32 L114 34 L105 42 L107 54 L96 48 L85 54 L87 42 L78 34 L90 32 Z" fill="none" stroke="currentColor" stroke-width="1.3"></path>
+              <rect x="24" y="96" width="22" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.3"></rect>
+              <path d="M110 108 C110 98 126 98 126 108 C126 118 110 122 110 122 C110 122 94 118 94 108 C94 98 110 98 110 108 Z" fill="none" stroke="currentColor" stroke-width="1.3"></path>
+              <path d="M62 72 Q70 60 78 72 T94 72" fill="none" stroke="currentColor" stroke-width="1.3"></path>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#doodle-wallpaper)"></rect>
+        </svg>
         <aside class="sidebar">
-          <div class="brand">
-            <div class="brand-mark">Ja</div>
-            <div class="brand-text">
-              <strong>Job Application</strong>
-              <span>Personal AI Tool</span>
-            </div>
-          </div>
-          <div class="nav-group">
-            <div class="nav-group-label">Làm việc</div>
-            <nav class="nav" id="main-nav">
-              <button type="button" class="nav-item" data-action="navigate" data-view="dashboard">${icon("dashboard")} Tổng quan</button>
-              <button type="button" class="nav-item" data-action="navigate" data-view="jobs">${icon("briefcase")} Việc làm &amp; gợi ý</button>
-              <button type="button" class="nav-item" data-action="navigate" data-view="queue">${icon("queue")} Hàng đợi <span class="nav-count" id="nav-queue-count" style="display:none"></span><span class="nav-dot" id="nav-run-dot" style="display:none"></span></button>
-              <button type="button" class="nav-item" data-action="navigate" data-view="firefox">${icon("firefox")} Trình duyệt &amp; đăng nhập</button>
-            </nav>
-          </div>
-          <div class="nav-group">
-            <div class="nav-group-label">Hệ thống</div>
-            <nav class="nav">
-              <button type="button" class="nav-item" data-action="navigate" data-view="settings">${icon("settings")} Cài đặt</button>
-            </nav>
-          </div>
-          <div class="sidebar-footer">
-            <div class="who">
-              <div class="avatar" id="sidebar-avatar">?</div>
-              <div class="who-text">
-                <strong id="sidebar-account">Chưa kết nối</strong>
-                <span id="sidebar-role">Tài khoản cá nhân</span>
+          <div class="sidebar-top">
+            <div class="sidebar-header">
+              <div class="window-controls" aria-hidden="true">
+                <span class="window-dot dot-error"></span>
+                <span class="window-dot dot-warning"></span>
+                <span class="window-dot dot-success"></span>
+              </div>
+              <div class="brand">
+                <div class="brand-mark brand-logo"><img src="/icon.png" alt="" width="40" height="40" /></div>
+                <div class="brand-text">
+                  <p class="brand-name">Wenji Jobs</p>
+                  <p class="brand-sub">Personal AI Tool · v${esc(version)}</p>
+                </div>
               </div>
             </div>
-            <button type="button" class="sidebar-logout" id="sidebar-logout" data-action="account-logout" style="display:none">${icon("logout")} Đăng xuất</button>
-            <div class="version">Dữ liệu đồng bộ từ website Wenji jobs · v1.2.0</div>
+            <nav aria-label="Điều hướng chính" class="nav-groups">
+              <div class="nav-group">
+                <p class="nav-label">Làm việc</p>
+                <div class="nav" id="main-nav">
+                  <button type="button" class="nav-item${active("dashboard")}" data-action="navigate" data-view="dashboard">
+                    <span class="nav-item-main">${icon("grid_view")}<span class="nav-item-label">Tổng quan</span></span>
+                  </button>
+                  <button type="button" class="nav-item${active("jobs")}" data-action="navigate" data-view="jobs">
+                    <span class="nav-item-main">${icon("work_outline")}<span class="nav-item-label">Việc làm &amp; gợi ý</span></span>
+                  </button>
+                  <button type="button" class="nav-item${active("queue")}" data-action="navigate" data-view="queue">
+                    <span class="nav-item-main">${icon("format_list_bulleted")}<span class="nav-item-label">Hàng đợi</span></span>
+                    <span class="nav-trailing"><span class="nav-count" id="nav-queue-count" style="display:none"></span><span class="nav-dot" id="nav-run-dot" style="display:none"></span></span>
+                  </button>
+                  <button type="button" class="nav-item${active("firefox")}" data-action="navigate" data-view="firefox">
+                    <span class="nav-item-main">${icon("public")}<span class="nav-item-label" id="nav-browser-label">${esc(shortBrowserName())} &amp; đăng nhập</span></span>
+                  </button>
+                </div>
+              </div>
+              <div class="nav-group">
+                <p class="nav-label">Hệ thống</p>
+                <div class="nav">
+                  <button type="button" class="nav-item${active("settings")}" data-action="navigate" data-view="settings">
+                    <span class="nav-item-main">${icon("tune")}<span class="nav-item-label">Cài đặt</span></span>
+                  </button>
+                </div>
+              </div>
+            </nav>
+          </div>
+          <div class="profile-card">
+            <div class="profile-main">
+              <div class="profile-avatar" id="sidebar-avatar">?</div>
+              <div class="profile-text">
+                <p class="profile-name" id="sidebar-account">Chưa kết nối</p>
+                <p class="profile-role" id="sidebar-role">Tài khoản cá nhân</p>
+              </div>
+              <button type="button" class="profile-logout" id="sidebar-logout" data-action="account-logout" style="display:none" aria-label="Đăng xuất tài khoản" title="Đăng xuất">${icon("logout")}</button>
+            </div>
+            <p class="profile-footer">Dữ liệu đồng bộ từ website Wenji jobs · v${esc(version)}</p>
           </div>
         </aside>
-        <div class="main">
-          <header class="topbar">
-            <div>
-              <h1 id="page-title">${esc(meta.title)}</h1>
-              <p class="page-sub" id="page-sub">${esc(meta.sub)}</p>
+        <main class="main view-${esc(state.view)}" data-view="${esc(state.view)}">
+          <header class="page-header">
+            <div class="page-header-left">
+              <span class="page-title-icon" id="page-icon">${icon(meta.icon)}</span>
+              <div>
+                <h1 class="page-title" id="page-title">${esc(meta.title)}</h1>
+                <p class="page-sub" id="page-sub">${esc(meta.sub)}</p>
+              </div>
             </div>
-            <div class="topbar-actions" id="topbar-actions"></div>
+            <div class="header-actions" id="topbar-actions"></div>
           </header>
-          <div id="view-root" class="content"></div>
-        </div>
+          <div id="view-root" class="view-root"></div>
+        </main>
       </div>`;
   }
 
@@ -432,9 +506,22 @@
     if (title) title.textContent = meta.title;
     if (sub) sub.textContent = meta.sub;
     if (sub && state.view === "firefox") sub.textContent = `Đang dùng: ${currentBrowserLabel()}`;
-    document.querySelectorAll("#main-nav .nav-item, .sidebar .nav .nav-item").forEach((button) => {
-      button.classList.toggle("active", button.dataset.view === state.view);
+    document.title = `${meta.title} — Wenji Jobs`;
+    const pageIcon = document.getElementById("page-icon");
+    if (pageIcon) pageIcon.innerHTML = icon(meta.icon);
+    const mainEl = document.querySelector(".main");
+    if (mainEl) {
+      mainEl.className = `main view-${state.view}`;
+      mainEl.setAttribute("data-view", state.view);
+    }
+    document.querySelectorAll(".sidebar .nav .nav-item").forEach((button) => {
+      const isActive = button.dataset.view === state.view;
+      button.classList.toggle("active", isActive);
+      if (isActive) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
     });
+    const browserLabel = document.getElementById("nav-browser-label");
+    if (browserLabel) browserLabel.textContent = `${shortBrowserName()} & đăng nhập`;
     const counts = state.overview?.counts || {};
     const queueCount = (counts.pending || 0) + (counts.requires_action || 0);
     const queueBadge = document.getElementById("nav-queue-count");
@@ -464,21 +551,19 @@
     const siteCheck = (overview.doctor?.checks || []).find((check) => check.name === "site");
     const browserActive = Boolean(state.browser?.active);
     actions.innerHTML = `
-      ${browserActive ? `<button type="button" class="btn btn-sm btn-soft" data-action="navigate" data-view="firefox">${icon("firefox")} ${esc(currentBrowserLabel())} đang mở</button>` : ""}
-      ${isRunActive(state.run) ? `<button type="button" class="btn btn-sm btn-soft" data-action="navigate" data-view="queue">${icon("play")} Đang chạy ứng tuyển</button>` : ""}
-      <button type="button" class="btn btn-sm" data-action="navigate" data-view="settings" title="Kiểm tra key tồn tại (chưa xác thực với provider)">${
-        llm?.configured
-          ? `<span class="badge success no-dot">Đã cấu hình LLM</span>`
-          : `<span class="badge warn no-dot">Chưa có LLM key</span>`
-      }</button>
-      <button type="button" class="btn btn-sm" data-action="navigate" data-view="dashboard" title="Trạng thái hệ thống">${
-        siteCheck?.status === "ok"
-          ? `<span class="badge success no-dot">Site OK</span>`
-          : siteCheck?.status === "warn"
-            ? `<span class="badge warn no-dot">Chưa kiểm tra site</span>`
-            : `<span class="badge danger no-dot">Site lỗi</span>`
-      }</button>
-      <button type="button" class="btn btn-icon btn-ghost" data-action="refresh" title="Làm mới dữ liệu" aria-label="Làm mới dữ liệu">${icon("refresh")}</button>`;
+      ${browserActive ? `<button type="button" class="status-pill status-pill-info" data-action="navigate" data-view="firefox" title="Trình duyệt đang mở phiên thủ công"><span class="status-dot" aria-hidden="true"></span><span>${esc(shortBrowserName())} đang mở</span></button>` : ""}
+      ${isRunActive(state.run) ? `<button type="button" class="status-pill status-pill-info" data-action="navigate" data-view="queue" title="Tiến trình ứng tuyển đang chạy"><span class="status-dot" aria-hidden="true"></span><span>Đang chạy ứng tuyển</span></button>` : ""}
+      <button type="button" class="status-pill ${llm?.configured ? "status-pill-success" : "status-pill-warning"}" data-action="navigate" data-view="settings" title="Kiểm tra key tồn tại (chưa xác thực với provider)">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>${llm?.configured ? "Đã cấu hình LLM" : "Chưa có LLM key"}</span>
+      </button>
+      <button type="button" class="status-pill ${
+        siteCheck?.status === "ok" ? "status-pill-success" : siteCheck?.status === "warn" ? "status-pill-warning" : "status-pill-error"
+      }" data-action="navigate" data-view="dashboard" title="Trạng thái hệ thống">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>${siteCheck?.status === "ok" ? "Site OK" : siteCheck?.status === "warn" ? "Chưa kiểm tra site" : "Site lỗi"}</span>
+      </button>
+      <button type="button" class="icon-btn" data-action="refresh" title="Làm mới dữ liệu" aria-label="Làm mới bảng điều khiển">${icon("refresh")}</button>`;
   }
 
   // ---------------------------------------------------------------------------
@@ -487,7 +572,7 @@
 
   function renderDashboard() {
     const overview = state.overview;
-    if (!overview) return `<div class="empty">Đang tải dữ liệu…</div>`;
+    if (!overview) return `<div class="glass-card"><div class="empty">Đang tải dữ liệu…</div></div>`;
     const profile = overview.profile;
     const counts = overview.counts || {};
     const rate = overview.rate || {};
@@ -501,118 +586,156 @@
     const rateText = rate.allowed
       ? `${rate.usedLastDay || 0}/${rate.maxPerDay || "?"} hôm nay · ${rate.usedLastHour || 0}/${rate.maxPerHour || "?"} giờ qua`
       : `Đã chạm giới hạn · mở lại ${fmtDate(rate.resetAt)}`;
+    const browserShort = shortBrowserName();
+    const browserStatus = state.browser?.active
+      ? "Đang mở phiên thủ công"
+      : browserShort === "Firefox"
+        ? "Sẵn sàng (Playwright)"
+        : "Sẵn sàng";
+    const goals = profile
+      ? `Mục tiêu: <strong>${esc(profile.targetRole || "chưa đặt")}</strong> · ${esc(profile.targetLocation || "chưa đặt địa điểm")}${
+          profile.skills ? ` · ${esc(String(profile.skills.confirmed))}/${esc(String(profile.skills.total))} kỹ năng đã xác nhận` : ""
+        }. Công cụ điền form trên ${esc(browserShort)} hiển thị và luôn dừng lại để bạn xác nhận trước khi gửi.`
+      : esc(overview.profileError || "Vào Cài đặt để đăng nhập website và đồng bộ dữ liệu.");
     return `
-      <div class="stack">
-        ${accountStatus.stale ? `<div class="notice">
-          <strong>Dữ liệu đồng bộ đã cũ.</strong>${accountStatus.syncedAt ? ` Lần đồng bộ gần nhất: ${esc(fmtDate(accountStatus.syncedAt))}.` : " Chưa có lần đồng bộ nào."}
-          <button type="button" class="btn btn-sm" data-action="navigate" data-view="settings">Mở Cài đặt để đồng bộ</button>
-        </div>` : ""}
-        ${accountNotice ? `<div class="notice ${accountStatus.error ? "danger" : "info"}">
-          ${esc(accountNotice)}
-          <button type="button" class="btn btn-sm" data-action="navigate" data-view="settings">Mở Cài đặt</button>
-        </div>` : ""}
-        <section class="hero">
-          <div>
-            <div class="hero-eyebrow">${icon("sparkles")} Personal AI Job Application Tool</div>
-            <h2>${profile ? `Chào ${esc(name)}, bắt đầu tìm việc thôi.` : connected ? `Chào ${esc(name)}, hồ sơ của bạn chưa sẵn sàng.` : "Kết nối tài khoản website để bắt đầu"}</h2>
-            <p>${
-              profile
-                ? `Mục tiêu: <strong>${esc(profile.targetRole || "chưa đặt")}</strong> · ${esc(profile.targetLocation || "chưa đặt địa điểm")} · ${profile.skills ? `${profile.skills.confirmed}/${profile.skills.total} kỹ năng đã xác nhận` : ""}. Công cụ điền form trên trình duyệt hiển thị và luôn dừng lại để bạn xác nhận trước khi gửi.`
-                : esc(overview.profileError || "Vào Cài đặt để đăng nhập website và đồng bộ dữ liệu.")
-            }</p>
-            <div class="hero-actions">
-              ${!connected ? `<button type="button" class="btn btn-primary" data-action="navigate" data-view="settings">${icon("login")} Kết nối tài khoản website</button>` : ""}
-              <button type="button" class="btn ${connected ? "btn-primary" : ""}" data-action="navigate" data-view="jobs">${icon("search")} Tìm việc làm</button>
-              <button type="button" class="btn" data-action="navigate" data-view="jobs" data-jobs-tab="recommend">${icon("sparkles")} AI gợi ý</button>
-              <button type="button" class="btn" data-action="navigate" data-view="queue">${icon("queue")} Hàng đợi ứng tuyển</button>
+      <div class="view-stack-lg">
+        <section aria-label="Giới thiệu và trạng thái nhanh" class="glass-card hero-card">
+          <div class="hero-grid">
+            <div class="hero-left">
+              <div class="hero-eyebrow">${icon("auto_awesome")}<span>Wenji Jobs · Personal AI Tool</span></div>
+              <div class="hero-copy">
+                <h2 class="hero-title">${
+                  profile
+                    ? `Chào ${esc(name)}, bắt đầu tìm việc thôi.`
+                    : connected
+                      ? `Chào ${esc(name)}, hồ sơ của bạn chưa sẵn sàng.`
+                      : "Kết nối tài khoản website để bắt đầu"
+                }</h2>
+                <p class="hero-text">${goals}</p>
+              </div>
+              <div class="hero-actions">
+                ${!connected ? `<button type="button" class="btn btn-primary btn-pad btn-wide-gap" data-action="navigate" data-view="settings">${icon("login")}<span>Kết nối tài khoản website</span></button>` : ""}
+                <button type="button" class="btn btn-primary btn-pad btn-wide-gap" data-action="navigate" data-view="jobs">${icon("search")}<span>Tìm việc làm</span></button>
+                <button type="button" class="btn btn-secondary btn-pad btn-wide-gap" data-action="navigate" data-view="jobs" data-jobs-tab="recommend">${icon("auto_awesome")}<span>AI gợi ý</span></button>
+                <button type="button" class="btn btn-glass btn-pad btn-wide-gap" data-action="navigate" data-view="queue">${icon("format_list_bulleted")}<span>Hàng đợi ứng tuyển</span></button>
+              </div>
+            </div>
+            <div class="hero-summary">
+              <div class="summary-box">
+                <div class="summary-row"><span class="summary-label">LLM</span><span class="summary-value">${overview.llm.configured ? esc(overview.llm.model) : "Chưa cấu hình"}</span></div>
+                <div class="summary-row"><span class="summary-label">Giới hạn gửi</span><span class="summary-value tabular-nums">${esc(rateText)}</span></div>
+                <div class="summary-row"><span class="summary-label">${esc(browserShort)}</span><span class="summary-value">${esc(browserStatus)}</span></div>
+                <div class="summary-row"><span class="summary-label">CV</span><span class="summary-value-mono">${esc(profile?.cvSummary || settingsCvSummary())}</span></div>
+              </div>
             </div>
           </div>
-          <div class="hero-side">
-            <div class="mini-row"><span class="muted">LLM</span><strong>${overview.llm.configured ? esc(overview.llm.model) : "Chưa cấu hình"}</strong></div>
-            <div class="mini-row"><span class="muted">Giới hạn gửi</span><strong>${esc(rateText)}</strong></div>
-            <div class="mini-row"><span class="muted">${esc(currentBrowserLabel())}</span><strong>${state.browser?.active ? "Đang mở phiên thủ công" : "Sẵn sàng"}</strong></div>
-            <div class="mini-row"><span class="muted">CV</span><strong>${esc(profile?.cvSummary || settingsCvSummary())}</strong></div>
-          </div>
+          ${
+            accountStatus.stale
+              ? `<div class="banner banner-warning">
+                  <div class="banner-content">${icon("warning_amber")}<span><strong>Dữ liệu đồng bộ đã cũ.</strong>${
+                    accountStatus.syncedAt ? ` Lần đồng bộ gần nhất: ${esc(fmtDate(accountStatus.syncedAt))}.` : " Chưa có lần đồng bộ nào."
+                  }</span></div>
+                  <button type="button" class="banner-link" data-action="navigate" data-view="settings">Mở Cài đặt để đồng bộ</button>
+                </div>`
+              : ""
+          }
+          ${
+            accountNotice
+              ? `<div class="banner ${accountStatus.error ? "banner-danger" : "banner-info"}">
+                  <div class="banner-content">${icon("warning")}<span>${esc(accountNotice)}</span></div>
+                  <button type="button" class="banner-link" data-action="navigate" data-view="settings">Mở Cài đặt</button>
+                </div>`
+              : ""
+          }
+          ${
+            !overview.llm.configured
+              ? `<div class="banner banner-warning">
+                  <div class="banner-content">${icon("warning_amber")}<span>Chưa có LLM API key: tính năng gợi ý theo luật vẫn hoạt động, nhưng tự động điền form cần nhập key trong Cài đặt.</span></div>
+                  <button type="button" class="banner-link" data-action="navigate" data-view="settings">Mở cài đặt</button>
+                </div>`
+              : ""
+          }
         </section>
 
-        <div class="metrics">
-          <button type="button" class="metric pending" data-action="navigate" data-view="queue" data-queue-filter="pending">
-            <div class="metric-top"><span>Chờ ứng tuyển</span><span class="metric-icon">${icon("clock")}</span></div>
-            <div class="metric-value">${counts.pending || 0}</div>
+        <section aria-label="Thống kê hàng đợi" class="kpi-grid">
+          <button type="button" class="glass-card kpi-card" data-action="navigate" data-view="queue" data-queue-filter="pending">
+            <span class="kpi-head"><span class="kpi-label">Chờ ứng tuyển</span><span class="kpi-icon kpi-icon-warning">${icon("schedule")}</span></span>
+            <span class="kpi-value">${counts.pending || 0}</span>
           </button>
-          <button type="button" class="metric applied" data-action="navigate" data-view="queue" data-queue-filter="applied">
-            <div class="metric-top"><span>Đã gửi thành công</span><span class="metric-icon">${icon("check")}</span></div>
-            <div class="metric-value">${counts.applied || 0}</div>
+          <button type="button" class="glass-card kpi-card" data-action="navigate" data-view="queue" data-queue-filter="applied">
+            <span class="kpi-head"><span class="kpi-label">Đã gửi thành công</span><span class="kpi-icon kpi-icon-success">${icon("check_circle")}</span></span>
+            <span class="kpi-value">${counts.applied || 0}</span>
           </button>
-          <button type="button" class="metric action" data-action="navigate" data-view="queue" data-queue-filter="requires_action">
-            <div class="metric-top"><span>Cần bạn xử lý</span><span class="metric-icon">${icon("alert")}</span></div>
-            <div class="metric-value">${counts.requires_action || 0}</div>
+          <button type="button" class="glass-card kpi-card" data-action="navigate" data-view="queue" data-queue-filter="requires_action">
+            <span class="kpi-head"><span class="kpi-label">Cần bạn xử lý</span><span class="kpi-icon kpi-icon-primary">${icon("warning")}</span></span>
+            <span class="kpi-value">${counts.requires_action || 0}</span>
           </button>
-          <button type="button" class="metric blue" data-action="navigate" data-view="queue" data-queue-filter="all">
-            <div class="metric-top"><span>Tổng trong hàng đợi</span><span class="metric-icon">${icon("queue")}</span></div>
-            <div class="metric-value">${counts.total || 0}</div>
+          <button type="button" class="glass-card kpi-card" data-action="navigate" data-view="queue" data-queue-filter="all">
+            <span class="kpi-head"><span class="kpi-label">Tổng trong hàng đợi</span><span class="kpi-icon kpi-icon-info">${icon("list_alt")}</span></span>
+            <span class="kpi-value">${counts.total || 0}</span>
           </button>
-        </div>
+        </section>
 
-        <div class="grid-2">
-          <section class="card card-pad">
-            <div class="section-head">
-              <div><h2>Hàng đợi gần đây</h2><p>Trạng thái mới nhất của các việc bạn đã chọn.</p></div>
-              <button type="button" class="btn btn-sm" data-action="navigate" data-view="queue">Xem tất cả ${icon("arrow")}</button>
-            </div>
+        <section aria-label="Chi tiết hàng đợi và hệ thống" class="dashboard-grid">
+          <article class="glass-card dashboard-col">
+            <header class="card-head">
+              <div class="card-head-main">
+                <span class="card-head-icon">${icon("work_history")}</span>
+                <div>
+                  <h3 class="card-title">Hàng đợi gần đây</h3>
+                  <p class="card-sub">Trạng thái mới nhất của các việc bạn đã chọn.</p>
+                </div>
+              </div>
+              <button type="button" class="btn btn-outline btn-h-8 btn-gap-4" data-action="navigate" data-view="queue">
+                <span>Xem tất cả</span>${icon("arrow_forward")}
+              </button>
+            </header>
             ${
               recent.length === 0
                 ? `<div class="empty"><strong>Hàng đợi đang trống</strong>Tìm việc phù hợp và bấm “Chọn ứng tuyển” để bắt đầu.</div>`
-                : `<div class="list">${recent
+                : `<ul class="divided-list">${recent
                     .map(
                       (record) => `
-                    <div class="list-item">
+                    <li>
                       <div class="list-main">
-                        <div class="list-title">${esc(record.job.title)}</div>
-                        <div class="list-sub">${esc(record.job.company)} · ${esc(platformName(record.platform))} · ${esc(fmtDate(record.updatedAt))}</div>
+                        <span class="list-title">${esc(record.job.title)}</span>
+                        <span class="list-sub">${esc(record.job.company)} · ${esc(platformName(record.platform))} · ${esc(fmtDate(record.updatedAt))}</span>
                       </div>
                       ${statusBadge(record.status)}
-                    </div>`,
+                    </li>`,
                     )
-                    .join("")}</div>`
+                    .join("")}</ul>`
             }
-          </section>
+          </article>
 
-          <section class="card card-pad">
-            <div class="section-head">
-              <div><h2>Kiểm tra hệ thống</h2><p>${overview.doctor?.ok ? "Mọi thứ sẵn sàng." : "Có mục cần chú ý."}</p></div>
-              <button type="button" class="btn btn-icon btn-ghost" data-action="refresh" title="Kiểm tra lại">${icon("refresh")}</button>
-            </div>
-            <div class="check-list">
+          <article class="glass-card dashboard-col">
+            <header class="card-head">
+              <div class="card-head-main">
+                <span class="card-head-icon">${icon("monitoring")}</span>
+                <div>
+                  <h3 class="card-title">Kiểm tra hệ thống</h3>
+                  <p class="card-sub">${overview.doctor?.ok ? "Mọi thứ sẵn sàng." : "Có mục cần chú ý."}</p>
+                </div>
+              </div>
+              <button type="button" class="icon-btn icon-btn-plain" data-action="refresh" title="Kiểm tra lại hệ thống" aria-label="Kiểm tra lại hệ thống">${icon("refresh")}</button>
+            </header>
+            <ul class="system-list">
               ${checks
-                .map(
-                  (check) => `
-                    <div class="check-row">
-                      <span class="check-dot ${esc(check.status)}"></span>
-                      <div><div class="check-name">${esc(check.name)}</div><div class="check-detail">${esc(check.detail)}</div></div>
-                    </div>`,
-                )
+                .map((check) => {
+                  const detailClass = ["site", "llm"].includes(check.name) ? "check-detail" : "check-detail-mono";
+                  const displayName = check.name ? `${check.name.charAt(0).toUpperCase()}${check.name.slice(1)}` : "";
+                  return `
+                    <li class="check-row">
+                      <span class="check-dot ${esc(check.status)}" aria-hidden="true"></span>
+                      <div class="min-w-0">
+                        <div class="check-name">${esc(displayName)}</div>
+                        <div class="${detailClass}">${esc(check.detail)}</div>
+                      </div>
+                    </li>`;
+                })
                 .join("")}
-            </div>
-          </section>
-        </div>
-
-        <section class="card card-pad">
-          <div class="section-head"><div><h2>Bắt đầu nhanh</h2><p>Những việc thường làm trước khi chạy ứng tuyển.</p></div></div>
-          <div class="quick-grid">
-            <button type="button" class="quick-card" data-action="navigate" data-view="jobs">
-              ${icon("search")}<div><strong>Tìm việc &amp; xem chi tiết</strong><span>Dữ liệu việc làm hiện có của Wenji jobs, không crawl trùng.</span></div>
-            </button>
-            <button type="button" class="quick-card" data-action="navigate" data-view="jobs" data-jobs-tab="recommend">
-              ${icon("sparkles")}<div><strong>Chạy AI gợi ý</strong><span>So khớp CV, kỹ năng và mô tả công việc.</span></div>
-            </button>
-            <button type="button" class="quick-card" data-action="navigate" data-view="firefox">
-              ${icon("login")}<div><strong>Đăng nhập nền tảng</strong><span>Mở trình duyệt thủ công, lưu phiên trong profile bền.</span></div>
-            </button>
-            <button type="button" class="quick-card" data-action="navigate" data-view="settings">
-              ${icon("file")}<div><strong>CV, LLM &amp; câu trả lời</strong><span>Cấu hình CV mặc định, API key mã hoá và đáp án ứng tuyển.</span></div>
-            </button>
-          </div>
+            </ul>
+          </article>
         </section>
       </div>`;
   }
@@ -634,52 +757,48 @@
     const adapter = job.adapter || {};
     const match = job.match;
     const application = job.application;
+    const scoreTone = match ? (match.bestScore >= 70 ? "success" : match.bestScore >= 40 ? "warning" : "neutral") : "neutral";
     const scoreHtml = match
-      ? `<span class="score ${match.bestScore >= 70 ? "high" : match.bestScore >= 40 ? "mid" : ""}">${icon("sparkles")} ${esc(
+      ? `<span class="badge badge-${scoreTone} badge-tight">${icon("auto_awesome")}<span>${esc(
           match.method === "ai" && match.ai ? `AI ${match.ai.score}/5` : `${match.deterministic?.skillScore ?? "n/a"}%`,
-        )}</span>`
+        )}</span></span>`
       : "";
-    const statusChip = application ? statusBadge(application.status) : "";
+    const statusChip = application ? statusBadge(application.status, "badge-tight") : "";
     const canSelect =
       !application || ["skipped", "failed", "requires_action"].includes(application.status);
     const isBlocked = application && (application.status === "applied" || application.status === "processing");
     const isPending = application && application.status === "pending";
     const selectButton = isPending
-      ? `<button type="button" class="btn btn-sm" disabled>Đã trong hàng đợi</button>`
+      ? `<button type="button" class="btn btn-disabled" disabled>Đã trong hàng đợi</button>`
       : isBlocked
-        ? `<button type="button" class="btn btn-sm" disabled>${esc(jobApplicationLabel(application))}</button>`
+        ? `<button type="button" class="btn btn-disabled" disabled>${esc(jobApplicationLabel(application))}</button>`
         : canSelect
-          ? `<button type="button" class="btn btn-sm btn-accent" data-action="job-select" data-id="${esc(job.id)}">${icon("check")} ${application ? "Chọn lại" : "Chọn ứng tuyển"}</button>`
+          ? `<button type="button" class="btn btn-primary btn-gap-4" data-action="job-select" data-id="${esc(job.id)}">${icon("check")}<span>${application ? "Chọn lại" : "Chọn ứng tuyển"}</span></button>`
           : "";
     const skipButton =
       application && ["applied", "processing"].includes(application.status)
         ? ""
-        : `<button type="button" class="btn btn-sm btn-ghost" data-action="job-skip" data-id="${esc(job.id)}">Bỏ qua</button>`;
+        : `<button type="button" class="btn btn-text" data-action="job-skip" data-id="${esc(job.id)}">Bỏ qua</button>`;
     return `
-      <article class="job-card">
+      <article class="glass-card job-card">
         <div class="job-main">
-          <div class="row-wrap">
-            <div class="job-title">${esc(job.title)}</div>
+          <div class="job-title-row">
+            <h2 class="job-title">${esc(job.title)}</h2>
             ${statusChip}
             ${scoreHtml}
           </div>
-          <div class="job-company">${esc(job.company)}</div>
+          <p class="job-company">${esc(job.company)}</p>
           <div class="job-meta">
-            <span>${esc(job.location || "Không ghi địa điểm")}</span>
-            <span class="dot-sep"></span>
-            <span>${esc(adapter.label || job.source)}</span>
-            ${job.postedAt ? `<span class="dot-sep"></span><span>Đăng ${esc(fmtDate(job.postedAt))}</span>` : ""}
-            <span class="dot-sep"></span>
-            <span class="badge no-dot neutral">Hỗ trợ ${esc(adapter.supportLevel || "?")}</span>
-            ${adapter.manualOnly ? `<span class="badge no-dot warn">Thủ công</span>` : adapter.requiresLogin === true ? `<span class="badge no-dot neutral">Cần đăng nhập</span>` : ""}
+            <span class="job-meta-text">${esc(job.location || "Không ghi địa điểm")} · ${esc(adapter.label || job.source)}</span>
+            <span class="meta-chip">Hỗ trợ ${esc(adapter.supportLevel || "?")}</span>
+            ${job.postedAt ? `<span class="job-meta-text">Đăng ${esc(fmtDate(job.postedAt))}</span>` : ""}
+            ${adapter.manualOnly ? `<span class="meta-chip meta-chip-warn">Thủ công</span>` : adapter.requiresLogin === true ? `<span class="meta-chip">Cần đăng nhập</span>` : ""}
           </div>
         </div>
-        <div class="job-side">
-          <div class="job-actions">
-            <button type="button" class="btn btn-sm" data-action="job-detail" data-id="${esc(job.id)}">Chi tiết</button>
-            ${selectButton}
-            ${skipButton}
-          </div>
+        <div class="job-actions">
+          <button type="button" class="btn btn-glass" data-action="job-detail" data-id="${esc(job.id)}">Chi tiết</button>
+          ${selectButton}
+          ${skipButton}
         </div>
       </article>`;
   }
@@ -688,13 +807,13 @@
     const jobs = state.jobs;
     let body = "";
     if (jobs.error) {
-      body = `<div class="notice danger mt-16">Lỗi tải việc làm: ${esc(jobs.error)}</div>`;
+      body = `<div class="notice danger">Lỗi tải việc làm: ${esc(jobs.error)}</div>`;
     } else if (jobs.loading) {
-      body = `<div class="empty mt-16"><strong>Đang tìm việc…</strong>Đang đọc danh sách việc làm ACTIVE từ hệ thống.</div>`;
+      body = `<div class="glass-card empty-state"><strong>Đang tìm việc…</strong>Đang đọc danh sách việc làm ACTIVE từ hệ thống.</div>`;
     } else if (!jobs.loaded) {
-      body = `<div class="empty mt-16"><strong>Sẵn sàng tìm việc</strong>Nhập từ khoá hoặc bấm Tìm việc để xem danh sách.</div>`;
+      body = `<div class="glass-card empty-state"><strong>Sẵn sàng tìm việc</strong>Nhập từ khoá hoặc bấm Tìm việc để xem danh sách.</div>`;
     } else if (jobs.items.length === 0) {
-      body = `<div class="empty mt-16"><strong>Không có việc phù hợp</strong>Thử đổi từ khoá, nền tảng hoặc địa điểm.</div>`;
+      body = `<div class="glass-card empty-state"><strong>Không có việc phù hợp</strong>Thử đổi từ khoá, nền tảng hoặc địa điểm.</div>`;
     } else {
       const shown = jobs.items.length;
       const total = Math.max(jobs.total || 0, shown);
@@ -718,39 +837,43 @@
       const pageControls = numbers
         .map((item) =>
           item === "…"
-            ? `<span class="small muted">…</span>`
-            : `<button type="button" class="btn btn-sm ${item === page ? "btn-accent" : ""}" data-action="jobs-page" data-page="${item}" ${item === page ? "disabled" : ""}>${item}</button>`,
+            ? `<span class="page-ellipsis">…</span>`
+            : `<button type="button" class="btn btn-h-8 btn-px-12 ${item === page ? "btn-primary btn-page-current" : ""}" data-action="jobs-page" data-page="${item}" ${item === page ? 'aria-current="page" disabled' : ""}>${item}</button>`,
         )
         .join("");
-      body = `<div class="job-list mt-16">${jobs.items.map(renderJobCard).join("")}</div>
-        <div class="between mt-16">
+      body = `<div class="job-list">${jobs.items.map(renderJobCard).join("")}</div>
+        <div class="pagination-bar">
           <div class="small muted">Trang ${page} / ${totalPages} · Hiển thị ${from}–${to} / ${total} việc làm ACTIVE</div>
-          <div class="row-wrap">
-            <button type="button" class="btn btn-sm" data-action="jobs-page" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>Trước</button>
+          <div class="pagination-pages">
+            <button type="button" class="btn btn-h-8 btn-px-12" data-action="jobs-page" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>Trước</button>
             ${pageControls}
-            <button type="button" class="btn btn-sm" data-action="jobs-page" data-page="${page + 1}" ${page >= totalPages ? "disabled" : ""}>Sau</button>
+            <button type="button" class="btn btn-h-8 btn-px-12" data-action="jobs-page" data-page="${page + 1}" ${page >= totalPages ? "disabled" : ""}>Sau</button>
           </div>
         </div>`;
     }
     return `
-      <form id="jobs-search-form" class="card card-pad search-bar">
-        <div class="field">
-          <label for="jobs-query">Từ khoá</label>
-          <input id="jobs-query" class="input" type="search" placeholder="Ví dụ: backend, data, kế toán…" value="${esc(jobs.query)}" />
-        </div>
-        <div class="field">
-          <label for="jobs-source">Nguồn tuyển dụng</label>
-          <select id="jobs-source" class="select">${sourceOptionsHtml(jobs.source)}</select>
-        </div>
-        <div class="field">
-          <label for="jobs-location">Địa điểm</label>
-          <input id="jobs-location" class="input" type="search" placeholder="Hà Nội, Hồ Chí Minh…" value="${esc(jobs.location)}" />
-        </div>
-        <button type="submit" class="btn btn-primary search-submit">${icon("search")} Tìm việc</button>
-      </form>
-      <div class="between mt-16">
-        <div class="small muted">${jobs.loaded ? `${Math.max(jobs.total || 0, jobs.items.length)} việc làm ACTIVE · dữ liệu đọc từ Wenji jobs` : "Chưa tải danh sách"}</div>
-        <button type="button" class="btn btn-sm" data-action="jobs-refresh">${icon("refresh")} Làm mới</button>
+      <section aria-label="Bộ lọc tìm kiếm việc làm" class="glass-card glass-card-compact">
+        <form id="jobs-search-form" class="search-form">
+          <div class="field field-keyword">
+            <label for="jobs-query">Từ khoá</label>
+            <input id="jobs-query" class="input" type="text" placeholder="Ví dụ: backend, data, kế toán..." value="${esc(jobs.query)}" />
+          </div>
+          <div class="field field-source">
+            <label for="jobs-source">Nguồn tuyển dụng</label>
+            <select id="jobs-source" class="select">${sourceOptionsHtml(jobs.source)}</select>
+          </div>
+          <div class="field field-location">
+            <label for="jobs-location">Địa điểm</label>
+            <input id="jobs-location" class="input" type="text" placeholder="Hà Nội, Hồ Chí Minh..." value="${esc(jobs.location)}" />
+          </div>
+          <div class="search-submit-wrap">
+            <button type="submit" class="btn btn-primary btn-h-10 btn-w-full btn-gap-4">${icon("search")}<span>Tìm việc</span></button>
+          </div>
+        </form>
+      </section>
+      <div class="results-bar">
+        <p class="results-text">${jobs.loaded ? `${Math.max(jobs.total || 0, jobs.items.length)} việc làm ACTIVE · dữ liệu đọc từ Wenji jobs` : "Chưa tải danh sách"}</p>
+        <button type="button" class="btn btn-h-8 btn-gap-4" data-action="jobs-refresh">${icon("refresh")}<span>Làm mới</span></button>
       </div>
       ${body}`;
   }
@@ -763,6 +886,7 @@
     const det = item.deterministic || {};
     const ai = item.ai;
     const score = item.bestScore ?? 0;
+    const scoreTone = score >= 70 ? "success" : score >= 40 ? "warning" : "neutral";
     const reason = ai?.reason || (det.missingRequired?.length ? `Thiếu kỹ năng bắt buộc: ${det.missingRequired.join(", ")}` : det.matchedSkills?.length ? `Khớp: ${det.matchedSkills.slice(0, 6).join(", ")}` : "Chưa đủ dữ liệu để đánh giá chi tiết.");
     const tagHtml = [
       ...(det.matchedSkills || []).slice(0, 6).map((skill) => `<span class="tag good">${esc(skill)}</span>`),
@@ -772,27 +896,27 @@
     const isPending = app && app.status === "pending";
     const selectLabel = isPending ? "Đã trong hàng đợi" : isBlocked ? jobApplicationLabel(app) : app ? "Chọn lại" : "Chọn ứng tuyển";
     return `
-      <article class="job-card">
+      <article class="glass-card job-card">
         <div class="job-main">
-          <div class="row-wrap">
-            <span class="score ${score >= 70 ? "high" : score >= 40 ? "mid" : ""}">${icon("sparkles")} ${esc(String(score))}%</span>
-            <div class="job-title">${esc(item.title)}</div>
-            ${app ? statusBadge(app.status) : ""}
+          <div class="job-title-row">
+            <span class="badge badge-${scoreTone} badge-tight">${icon("auto_awesome")}<span>${esc(String(score))}%</span></span>
+            <h2 class="job-title">${esc(item.title)}</h2>
+            ${app ? statusBadge(app.status, "badge-tight") : ""}
           </div>
-          <div class="job-company">${esc(item.company)} · ${esc(adapter?.label || item.source)}</div>
-          <div class="result-reason">${esc(reason)}</div>
+          <p class="job-company">${esc(item.company)} · ${esc(adapter?.label || item.source)}</p>
+          <p class="result-reason">${esc(reason)}</p>
           <div class="tag-row">
             <span class="tag">${ai ? `AI ${esc(String(ai.score))}/5` : "Phân tích kỹ năng"}</span>
             ${tagHtml}
           </div>
         </div>
-        <div class="job-side">
-          <div class="job-actions">
-            <button type="button" class="btn btn-sm" data-action="job-detail" data-id="${esc(id)}">Chi tiết</button>
-            <button type="button" class="btn btn-sm ${isBlocked || isPending ? "" : "btn-accent"}" data-action="job-select" data-id="${esc(id)}" ${
-              isBlocked || isPending ? "disabled" : ""
-            }>${icon("check")} ${esc(selectLabel)}</button>
-          </div>
+        <div class="job-actions">
+          <button type="button" class="btn btn-glass" data-action="job-detail" data-id="${esc(id)}">Chi tiết</button>
+          ${
+            isBlocked || isPending
+              ? `<button type="button" class="btn btn-disabled" data-action="job-select" data-id="${esc(id)}" disabled>${icon("check")}<span>${esc(selectLabel)}</span></button>`
+              : `<button type="button" class="btn btn-primary btn-gap-4" data-action="job-select" data-id="${esc(id)}">${icon("check")}<span>${esc(selectLabel)}</span></button>`
+          }
         </div>
       </article>`;
   }
@@ -800,73 +924,75 @@
   function renderRecommendTab() {
     const rec = state.recommend;
     let resultsHtml = "";
-    if (rec.error) resultsHtml = `<div class="notice danger mt-16">${esc(rec.error)}</div>`;
-    else if (rec.loading) resultsHtml = `<div class="empty mt-16"><strong>AI đang đánh giá…</strong>So khớp hồ sơ, CV và yêu cầu công việc.</div>`;
+    if (rec.error) resultsHtml = `<div class="notice danger">${esc(rec.error)}</div>`;
+    else if (rec.loading) resultsHtml = `<div class="glass-card empty-state"><strong>AI đang đánh giá…</strong>So khớp hồ sơ, CV và yêu cầu công việc.</div>`;
     else if (rec.results !== null) {
       resultsHtml = `
-        <div class="between mt-16">
-          <div class="small muted">${rec.results.length} kết quả · phương thức: <strong>${esc(rec.method === "ai+deterministic" ? "AI + kỹ năng" : "xếp hạng kỹ năng")}</strong></div>
+        <div class="results-bar">
+          <p class="results-meta">${rec.results.length} kết quả · phương thức: <strong>${esc(rec.method === "ai+deterministic" ? "AI + kỹ năng" : "xếp hạng kỹ năng")}</strong></p>
         </div>
-        ${rec.warnings?.length ? `<div class="notice mt-8">${rec.warnings.map(esc).join("<br>")}</div>` : ""}
+        ${rec.warnings?.length ? `<div class="notice">${rec.warnings.map(esc).join("<br>")}</div>` : ""}
         ${
           rec.results.length === 0
-            ? `<div class="empty mt-16"><strong>Không có kết quả</strong>Thử giảm điểm tối thiểu hoặc đổi bộ lọc.</div>`
-            : `<div class="result-list mt-16">${rec.results.map(renderRecommendResult).join("")}</div>`
+            ? `<div class="glass-card empty-state"><strong>Không có kết quả</strong>Thử giảm điểm tối thiểu hoặc đổi bộ lọc.</div>`
+            : `<div class="job-list">${rec.results.map(renderRecommendResult).join("")}</div>`
         }`;
     } else {
-      resultsHtml = `<div class="empty mt-16"><strong>Chưa chạy gợi ý</strong>Chọn chế độ rồi bấm “Chạy gợi ý”. Chế độ kỹ năng không cần LLM; chế độ AI cần LLM API key.</div>`;
+      resultsHtml = `<div class="glass-card empty-state"><strong>Chưa chạy gợi ý</strong>Chọn chế độ rồi bấm “Chạy gợi ý”. Chế độ kỹ năng không cần LLM; chế độ AI cần LLM API key.</div>`;
     }
     return `
-      <form id="recommend-form" class="card card-pad">
-        <div class="form-grid-3">
-          <div class="field">
-            <label for="rec-mode">Chế độ</label>
-            <select id="rec-mode" class="select">
-              <option value="deterministic" ${rec.mode === "deterministic" ? "selected" : ""}>Xếp hạng kỹ năng (không cần LLM)</option>
-              <option value="auto" ${rec.mode === "auto" ? "selected" : ""}>Tự động: AI nếu có key</option>
-              <option value="ai" ${rec.mode === "ai" ? "selected" : ""}>AI chấm điểm (cần LLM key)</option>
-            </select>
+      <section aria-label="Bộ lọc gợi ý việc làm" class="glass-card glass-card-compact">
+        <form id="recommend-form">
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="rec-mode">Chế độ</label>
+              <select id="rec-mode" class="select">
+                <option value="deterministic" ${rec.mode === "deterministic" ? "selected" : ""}>Xếp hạng kỹ năng (không cần LLM)</option>
+                <option value="auto" ${rec.mode === "auto" ? "selected" : ""}>Tự động: AI nếu có key</option>
+                <option value="ai" ${rec.mode === "ai" ? "selected" : ""}>AI chấm điểm (cần LLM key)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="rec-limit">Số kết quả</label>
+              <input id="rec-limit" class="input" type="number" min="1" max="100" value="${esc(rec.limit)}" />
+            </div>
+            <div class="field">
+              <label for="rec-min-score">Điểm tối thiểu (%)</label>
+              <input id="rec-min-score" class="input" type="number" min="0" max="100" value="${esc(rec.minScore)}" />
+            </div>
+            <div class="field">
+              <label for="rec-query">Từ khoá</label>
+              <input id="rec-query" class="input" type="text" placeholder="Ví dụ: lập trình viên" value="${esc(rec.query)}" />
+            </div>
+            <div class="field">
+              <label for="rec-source">Nguồn</label>
+              <select id="rec-source" class="select">${sourceOptionsHtml(rec.source)}</select>
+            </div>
+            <div class="field">
+              <label for="rec-location">Địa điểm</label>
+              <input id="rec-location" class="input" type="text" placeholder="Hà Nội, Hồ Chí Minh..." value="${esc(rec.location)}" />
+            </div>
+            <div class="field">
+              <label for="rec-ai-limit">Số việc chấm bằng AI tối đa</label>
+              <input id="rec-ai-limit" class="input" type="number" min="0" max="100" value="${esc(rec.aiLimit)}" />
+            </div>
           </div>
-          <div class="field">
-            <label for="rec-limit">Số kết quả</label>
-            <input id="rec-limit" class="input" type="number" min="1" max="100" value="${esc(rec.limit)}" />
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-gap-4" ${rec.loading ? "disabled" : ""}>${rec.loading ? '<span class="spinner"></span> Đang chạy…' : `${icon("auto_awesome")}<span>Chạy gợi ý</span>`}</button>
+            <span class="hint">Gợi ý được lưu vào state để hiển thị điểm phù hợp trên danh sách việc làm.</span>
           </div>
-          <div class="field">
-            <label for="rec-min-score">Điểm tối thiểu (%)</label>
-            <input id="rec-min-score" class="input" type="number" min="0" max="100" value="${esc(rec.minScore)}" />
-          </div>
-          <div class="field">
-            <label for="rec-query">Từ khoá</label>
-            <input id="rec-query" class="input" type="search" placeholder="Ví dụ: lập trình viên" value="${esc(rec.query)}" />
-          </div>
-          <div class="field">
-            <label for="rec-source">Nguồn</label>
-            <select id="rec-source" class="select">${sourceOptionsHtml(rec.source)}</select>
-          </div>
-          <div class="field">
-            <label for="rec-location">Địa điểm</label>
-            <input id="rec-location" class="input" type="search" placeholder="Hà Nội, Hồ Chí Minh…" value="${esc(rec.location)}" />
-          </div>
-          <div class="field">
-            <label for="rec-ai-limit">Số việc chấm bằng AI tối đa</label>
-            <input id="rec-ai-limit" class="input" type="number" min="0" max="100" value="${esc(rec.aiLimit)}" />
-          </div>
-        </div>
-        <div class="row-wrap mt-12">
-          <button type="submit" class="btn btn-primary" ${rec.loading ? "disabled" : ""}>${rec.loading ? '<span class="spinner"></span> Đang chạy…' : `${icon("sparkles")} Chạy gợi ý`}</button>
-          <span class="hint">Gợi ý được lưu vào state để hiển thị điểm phù hợp trên danh sách việc làm.</span>
-        </div>
-      </form>
+        </form>
+      </section>
       ${resultsHtml}`;
   }
 
   function renderJobsView() {
     const tab = state.jobsTab === "recommend" ? "recommend" : "search";
     return `
-      <div class="stack">
-        <div class="tabs" role="tablist">
-          <button type="button" class="tab ${tab === "search" ? "active" : ""}" data-action="jobs-tab" data-tab="search">${icon("search")} Tìm việc</button>
-          <button type="button" class="tab ${tab === "recommend" ? "active" : ""}" data-action="jobs-tab" data-tab="recommend">${icon("sparkles")} AI gợi ý</button>
+      <div class="view-stack">
+        <div class="segmented" aria-label="Chế độ xem việc làm">
+          <button type="button" class="segmented-btn ${tab === "search" ? "active" : ""}" aria-pressed="${tab === "search"}" data-action="jobs-tab" data-tab="search">${icon("search")}<span>Tìm việc</span></button>
+          <button type="button" class="segmented-btn ${tab === "recommend" ? "active" : ""}" aria-pressed="${tab === "recommend"}" data-action="jobs-tab" data-tab="recommend">${icon("auto_awesome")}<span>AI gợi ý</span></button>
         </div>
         ${tab === "search" ? renderJobsSearchTab() : renderRecommendTab()}
       </div>`;
@@ -877,16 +1003,18 @@
   // ---------------------------------------------------------------------------
 
   function runStatusBadge(run) {
-    if (!run) return `<span class="badge neutral">Chưa chạy</span>`;
-    if (run.status === "running") return `<span class="badge processing">Đang chạy</span>`;
-    if (run.status === "awaiting_confirmation") return `<span class="badge requires_action">Chờ bạn xác nhận</span>`;
-    if (run.status === "failed") return `<span class="badge failed">Lỗi</span>`;
-    if (run.status === "cancelled") return `<span class="badge skipped">Đã hủy</span>`;
+    const badge = (tone, label) =>
+      `<span class="badge badge-${tone} badge-lg"><span class="badge-dot" aria-hidden="true"></span>${esc(label)}</span>`;
+    if (!run) return badge("neutral", "Chưa chạy");
+    if (run.status === "running") return badge("info", "Đang chạy");
+    if (run.status === "awaiting_confirmation") return badge("warning", "Chờ bạn xác nhận");
+    if (run.status === "failed") return badge("error", "Lỗi");
+    if (run.status === "cancelled") return badge("neutral", "Đã hủy");
     if (run.status === "completed") {
-      if (run.exitCode === 2) return `<span class="badge warn">Dừng do giới hạn</span>`;
-      return `<span class="badge applied">Hoàn tất</span>`;
+      if (run.exitCode === 2) return badge("warning", "Dừng do giới hạn");
+      return badge("success", "Hoàn tất");
     }
-    return `<span class="badge neutral">${esc(run.status)}</span>`;
+    return badge("neutral", run.status);
   }
 
   function renderRunPanel() {
@@ -906,12 +1034,13 @@
         (file) => `<option value="file:${esc(file.name)}" ${state.runForm.cv === `file:${file.name}` ? "selected" : ""}>Tệp: ${esc(file.name)}</option>`,
       ),
     ].join("");
+    const browserShort = shortBrowserName();
     return `
-      <section class="card run-panel" id="run-panel-card">
-        <div class="section-head">
+      <section aria-label="Ứng tuyển tự động" class="glass-card glass-card-xl run-card" id="run-panel-card">
+        <div class="card-head">
           <div>
-            <h2>Ứng tuyển tự động</h2>
-            <p>AI điền form trong cửa sổ trình duyệt hiển thị, đính CV và dừng lại chờ bạn xác nhận trước khi gửi.</p>
+            <h2 class="run-head-title">Ứng tuyển tự động</h2>
+            <p class="run-head-sub">AI điền form trong cửa sổ ${esc(browserShort)} hiển thị, đính CV và dừng lại chờ bạn xác nhận trước khi gửi.</p>
           </div>
           <div id="run-status-badge">${runStatusBadge(run)}</div>
         </div>
@@ -919,60 +1048,78 @@
           <div class="run-left">
             <div class="field">
               <label for="run-scope">Phạm vi chạy</label>
-              <select id="run-scope" class="select" ${active ? "disabled" : ""}>
-                <option value="all" ${scope === "all" ? "selected" : ""}>Tất cả việc Pending (${pendingCount})</option>
-                <option value="selected" ${scope === "selected" ? "selected" : ""} ${selectedCount === 0 ? "disabled" : ""}>Các việc được chọn (${selectedCount})</option>
-              </select>
+              <div class="select-wrap">
+                <select id="run-scope" class="select select-run" ${active ? "disabled" : ""}>
+                  <option value="all" ${scope === "all" ? "selected" : ""}>Tất cả việc Pending (${pendingCount})</option>
+                  <option value="selected" ${scope === "selected" ? "selected" : ""} ${selectedCount === 0 ? "disabled" : ""}>Các việc được chọn (${selectedCount})</option>
+                </select>
+                ${icon("expand_more", "select-chevron")}
+              </div>
             </div>
             <div class="field">
               <label for="run-cv">CV sử dụng</label>
-              <select id="run-cv" class="select" ${active ? "disabled" : ""}>${cvOptions}</select>
-            </div>
-            <label class="check">
-              <input type="checkbox" id="run-dry-run" ${state.runForm.dryRun ? "checked" : ""} ${active ? "disabled" : ""} />
-              <div><strong>Chạy thử (dry run)</strong><small>Điền form và chụp ảnh minh chứng nhưng KHÔNG bấm gửi đơn.</small></div>
-            </label>
-            <label class="check ${state.runForm.dryRun ? "disabled" : ""}" id="run-auto-submit-wrap">
-              <input type="checkbox" id="run-auto-submit" ${state.runForm.autoSubmit && !state.runForm.dryRun ? "checked" : ""} ${state.runForm.dryRun || active ? "disabled" : ""} />
-              <div><strong>Tự động gửi sau khi điền</strong><small>Bỏ qua xác nhận thủ công. Chỉ bật khi bạn thực sự tin cậy quy trình.</small></div>
-            </label>
-            <details class="advanced">
-              <summary>Tùy chọn nâng cao</summary>
-              <div class="form-grid">
-                <div class="field">
-                  <label for="run-max">Giới hạn số việc</label>
-                  <input id="run-max" class="input" type="number" min="1" max="100" placeholder="Không giới hạn" value="${esc(state.runForm.max)}" ${active ? "disabled" : ""} />
-                </div>
-                <label class="check">
-                  <input type="checkbox" id="run-allow-resubmit" ${state.runForm.allowResubmit ? "checked" : ""} ${active ? "disabled" : ""} />
-                  <div><strong>Cho phép gửi lại</strong><small>Chỉ dùng khi đã kiểm tra website rằng chưa gửi.</small></div>
-                </label>
+              <div class="select-wrap">
+                <select id="run-cv" class="select select-run" ${active ? "disabled" : ""}>${cvOptions}</select>
+                ${icon("expand_more", "select-chevron")}
               </div>
-            </details>
-            <div class="row-wrap">
-              <button type="button" class="btn btn-primary" id="run-start" data-action="run-start" ${active ? "disabled" : ""}>${icon("play")} Bắt đầu</button>
+            </div>
+            <div class="check-list">
+              <label class="check">
+                <input type="checkbox" id="run-dry-run" ${state.runForm.dryRun ? "checked" : ""} ${active ? "disabled" : ""} />
+                <div><strong>Chạy thử (dry run)</strong><small>Điền form và chụp ảnh minh chứng nhưng KHÔNG bấm gửi đơn.</small></div>
+              </label>
+              <label class="check ${state.runForm.dryRun ? "disabled" : ""}" id="run-auto-submit-wrap">
+                <input type="checkbox" id="run-auto-submit" ${state.runForm.autoSubmit && !state.runForm.dryRun ? "checked" : ""} ${state.runForm.dryRun || active ? "disabled" : ""} />
+                <div><strong>Tự động gửi sau khi điền</strong><small>Bỏ qua xác nhận thủ công. Chỉ bật khi bạn thực sự tin cậy quy trình.</small></div>
+              </label>
+            </div>
+            <div class="run-actions">
+              <details class="disclosure">
+                <summary class="disclosure-summary">${icon("arrow_right")}<span>Tùy chọn nâng cao</span></summary>
+                <div class="disclosure-body form-grid">
+                  <div class="field">
+                    <label for="run-max">Giới hạn số việc</label>
+                    <input id="run-max" class="input" type="number" min="1" max="100" placeholder="Không giới hạn" value="${esc(state.runForm.max)}" ${active ? "disabled" : ""} />
+                  </div>
+                  <label class="check">
+                    <input type="checkbox" id="run-allow-resubmit" ${state.runForm.allowResubmit ? "checked" : ""} ${active ? "disabled" : ""} />
+                    <div><strong>Cho phép gửi lại</strong><small>Chỉ dùng khi đã kiểm tra website rằng chưa gửi.</small></div>
+                  </label>
+                </div>
+              </details>
+              <div class="run-start-row">
+                <button type="button" class="btn btn-primary btn-pad-lg btn-gap-4" id="run-start" data-action="run-start" ${active ? "disabled" : ""}>${icon("play_arrow")}<span>Bắt đầu</span></button>
+                ${
+                  active
+                    ? `<button type="button" class="btn btn-danger btn-pad-lg btn-gap-4" id="run-cancel" data-action="run-cancel" ${run?.cancelling ? "disabled" : ""}>${icon("x")}<span>${run?.cancelling ? "Đang hủy…" : "Hủy tiến trình"}</span></button>`
+                    : ""
+                }
+              </div>
+              <p class="hint" id="run-selected-info">${selectedCount > 0 ? `Đang tick ${selectedCount} việc Pending trong hàng đợi.` : "Chưa tick việc nào; chọn phạm vi “Tất cả việc Pending” hoặc tick từng việc bên dưới."}</p>
               ${
-                active
-                  ? `<button type="button" class="btn btn-danger" id="run-cancel" data-action="run-cancel" ${run?.cancelling ? "disabled" : ""}>${icon("x")} ${run?.cancelling ? "Đang hủy…" : "Hủy tiến trình"}</button>`
+                !overview.llm?.configured
+                  ? `<div class="banner banner-warning">
+                      <div class="banner-content">${icon("warning_amber")}<span>Chưa có LLM API key. Tự động điền form cần nhập key trong Cài đặt.</span></div>
+                      <button type="button" class="banner-link" data-action="navigate" data-view="settings">Mở Cài đặt</button>
+                    </div>`
                   : ""
               }
             </div>
-            <div class="hint" id="run-selected-info">${selectedCount > 0 ? `Đang tick ${selectedCount} việc Pending trong hàng đợi.` : "Chưa tick việc nào; chọn phạm vi “Tất cả việc Pending” hoặc tick từng việc bên dưới."}</div>
-            ${
-              !overview.llm?.configured
-                ? `<div class="notice">Chưa có LLM API key. <button type="button" class="btn btn-sm" data-action="navigate" data-view="settings">Mở Cài đặt</button></div>`
-                : ""
-            }
           </div>
           <div class="run-right">
-            <div class="progress"><span id="run-progress-bar"></span></div>
-            <div class="between">
-              <span class="run-current" id="run-current-text">Chưa chạy</span>
-              <span class="small muted" id="run-progress-text"></span>
+            <div class="run-progress">
+              <div class="progress-track"><span id="run-progress-bar"></span></div>
+              <div class="run-progress-meta">
+                <span class="run-current" id="run-current-text">Chưa chạy</span>
+                <span class="run-progress-text" id="run-progress-text"></span>
+              </div>
             </div>
-            <div class="run-log-wrap">
-              <div class="run-log-head"><span>Tiến trình trực tiếp</span><span id="run-log-status"></span></div>
-              <pre class="run-log" id="run-log"></pre>
+            <div class="terminal">
+              <div class="terminal-head">
+                <span class="terminal-label">Tiến trình trực tiếp</span>
+                <span class="terminal-status" id="run-log-status"></span>
+              </div>
+              <pre class="terminal-log" id="run-log"></pre>
             </div>
             <div class="run-results" id="run-results"></div>
           </div>
@@ -993,79 +1140,86 @@
     const hasProof = Boolean(conf?.screenshotPath);
     const history = Array.isArray(record.history) ? record.history : [];
     return `
-      <article class="queue-card">
-        <div class="queue-check">
-          ${
-            isPending
-              ? `<input type="checkbox" data-queue-select="${esc(record.id)}" aria-label="Chọn ${esc(record.job.title)}" ${state.queue.selected.has(record.id) ? "checked" : ""} />`
-              : ""
-          }
-        </div>
-        <div class="queue-body">
-          <div class="queue-top">
-            <div>
-              <div class="queue-title">${esc(record.job.title)}</div>
-              <div class="queue-sub">${esc(record.job.company)} · ${esc(platform)} · ${esc(record.job.location || "Không ghi địa điểm")}</div>
+      <article class="glass-card glass-card-xl queue-card">
+        <div class="queue-card-top">
+          <div class="queue-card-info">
+            <div class="queue-title-row">
+              ${
+                isPending
+                  ? `<label class="queue-select"><input type="checkbox" data-queue-select="${esc(record.id)}" aria-label="Chọn ${esc(record.job.title)}" ${state.queue.selected.has(record.id) ? "checked" : ""} /></label>`
+                  : ""
+              }
+              <h3 class="queue-title">${esc(record.job.title)}</h3>
             </div>
-            ${statusBadge(record.status)}
+            <p class="queue-sub">${esc(record.job.company)} · ${esc(platform)} · ${esc(record.job.location || "Không ghi địa điểm")}</p>
+            <div class="queue-meta">
+              <span class="queue-meta-text">Cập nhật ${esc(fmtDate(record.updatedAt))}</span>
+              ${record.cvUsed ? `<span class="queue-meta-text">CV: ${esc(record.cvUsed.label)}</span>` : ""}
+              ${record.steps !== undefined ? `<span class="queue-meta-text">${esc(String(record.steps))} bước</span>` : ""}
+              ${record.dryRun ? `<span class="chip-flat">Dry run</span>` : ""}
+              ${record.submitAttemptedAt ? `<span class="badge badge-warning badge-sm"><span class="badge-dot" aria-hidden="true"></span>Đã thử gửi ${esc(fmtDate(record.submitAttemptedAt))}</span>` : ""}
+            </div>
           </div>
-          <div class="queue-meta">
-            <span>Cập nhật ${esc(fmtDate(record.updatedAt))}</span>
-            ${record.cvUsed ? `<span class="dot-sep"></span><span>CV: ${esc(record.cvUsed.label)}</span>` : ""}
-            ${record.steps !== undefined ? `<span class="dot-sep"></span><span>${esc(String(record.steps))} bước</span>` : ""}
-            ${record.dryRun ? `<span class="dot-sep"></span><span class="badge no-dot neutral">Dry run</span>` : ""}
-            ${record.submitAttemptedAt ? `<span class="dot-sep"></span><span class="badge no-dot warn">Đã thử gửi ${esc(fmtDate(record.submitAttemptedAt))}</span>` : ""}
+          <div class="queue-card-side">
+            <div class="queue-side-row">
+              ${statusBadge(record.status, "badge-lg")}
+              ${
+                isPending
+                  ? `<button type="button" class="btn btn-primary btn-sm btn-px-12 btn-gap-4" data-action="queue-apply-one" data-ref="${esc(record.id)}" ${
+                      active ? "disabled" : ""
+                    }>${icon("play_arrow")}<span>Ứng tuyển ngay</span></button>`
+                  : ""
+              }
+              ${
+                canRequeue
+                  ? `<button type="button" class="btn btn-outline-glass btn-sm btn-px-12 btn-gap-4" data-action="queue-requeue" data-id="${esc(record.job.listingId || record.id)}">${icon("refresh")}<span>Đưa lại hàng đợi</span></button>`
+                  : ""
+              }
+              ${hasProof ? `<button type="button" class="btn btn-glass btn-sm btn-px-12 btn-gap-4" data-action="proof-view" data-ref="${esc(record.id)}">${icon("file")}<span>Bằng chứng</span></button>` : ""}
+            </div>
+            <div class="queue-side-links">
+              ${
+                record.job.listingId
+                  ? `<button type="button" class="link-btn" data-action="job-detail" data-id="${esc(record.job.listingId)}">Chi tiết</button>`
+                  : ""
+              }
+              <button type="button" class="link-btn" data-action="browser-open" data-ref="${esc(record.id)}">Mở thủ công</button>
+              ${canSkip ? `<button type="button" class="link-btn link-btn-danger" data-action="queue-skip" data-ref="${esc(record.id)}">Bỏ qua</button>` : ""}
+            </div>
           </div>
-          ${record.reason ? `<div class="queue-message">Lý do: <strong>${esc(record.reason)}</strong></div>` : ""}
-          ${record.error ? `<div class="queue-message error">${esc(record.error)}</div>` : ""}
-          ${
-            conf
-              ? `<div class="evidence-box">
-                  <strong>Xác nhận từ website:</strong> ${esc(conf.verdict)} — ${esc(conf.evidence)}
-                  ${conf.finalUrl ? `<div class="tiny mt-8">URL cuối: ${esc(conf.finalUrl)}</div>` : ""}
-                </div>`
-              : ""
-          }
-          ${
-            history.length > 0
-              ? `<details class="advanced"><summary>Lịch sử trạng thái (${history.length})</summary>
+        </div>
+        ${
+          record.reason || record.error
+            ? `<div class="queue-error-block">
+                ${record.reason ? `<p class="queue-reason">Lý do: ${esc(record.reason)}</p>` : ""}
+                ${record.error ? `<div class="queue-error">${esc(record.error)}</div>` : ""}
+              </div>`
+            : ""
+        }
+        ${
+          conf
+            ? `<div class="evidence-box ${conf.verdict === "submitted" ? "success" : ""}">
+                <strong>Xác nhận từ website:</strong> ${esc(conf.verdict)} — ${esc(conf.evidence)}
+                ${conf.finalUrl ? `<div class="tiny mt-8">URL cuối: ${esc(conf.finalUrl)}</div>` : ""}
+              </div>`
+            : ""
+        }
+        ${
+          history.length > 0
+            ? `<details class="disclosure queue-history">
+                <summary class="disclosure-summary">${icon("arrow_right")}<span class="tabular-nums">Lịch sử trạng thái (${history.length})</span></summary>
+                <div class="history-list">
                   ${history
                     .slice(-8)
                     .map(
                       (item) =>
-                        `<div class="small muted" style="padding:3px 0">${esc(fmtDate(item.at))} · ${esc(item.from || "∅")} → ${esc(item.to)}${item.reason ? ` · ${esc(item.reason)}` : ""}${item.note ? ` — ${esc(item.note)}` : ""}</div>`,
+                        `<div class="history-item">${esc(fmtDate(item.at))} · ${esc(item.from || "∅")} → ${esc(item.to)}${item.reason ? ` · ${esc(item.reason)}` : ""}${item.note ? ` — ${esc(item.note)}` : ""}</div>`,
                     )
                     .join("")}
-                </details>`
-              : ""
-          }
-        </div>
-        <div class="queue-actions">
-          <div class="row-wrap">
-            ${
-              isPending
-                ? `<button type="button" class="btn btn-sm btn-accent" data-action="queue-apply-one" data-ref="${esc(record.id)}" ${
-                    active ? "disabled" : ""
-                  }>${icon("play")} Ứng tuyển ngay</button>`
-                : ""
-            }
-            ${
-              canRequeue
-                ? `<button type="button" class="btn btn-sm" data-action="queue-requeue" data-id="${esc(record.job.listingId || record.id)}">${icon("refresh")} Đưa lại hàng đợi</button>`
-                : ""
-            }
-            ${hasProof ? `<button type="button" class="btn btn-sm btn-soft" data-action="proof-view" data-ref="${esc(record.id)}">${icon("file")} Bằng chứng</button>` : ""}
-          </div>
-          <div class="row-wrap">
-            ${
-              record.job.listingId
-                ? `<button type="button" class="btn btn-sm btn-ghost" data-action="job-detail" data-id="${esc(record.job.listingId)}">Chi tiết</button>`
-                : ""
-            }
-            <button type="button" class="btn btn-sm btn-ghost" data-action="browser-open" data-ref="${esc(record.id)}">Mở thủ công</button>
-            ${canSkip ? `<button type="button" class="btn btn-sm btn-ghost" data-action="queue-skip" data-ref="${esc(record.id)}">Bỏ qua</button>` : ""}
-          </div>
-        </div>
+                </div>
+              </details>`
+            : ""
+        }
       </article>`;
   }
 
@@ -1076,25 +1230,26 @@
     const records = (data?.applications || []).filter((record) => filter === "all" || record.status === filter);
     const chips = QUEUE_FILTERS.map((status) => {
       const count = status === "all" ? counts.total || 0 : counts[status] || 0;
-      return `<button type="button" class="chip ${filter === status ? "active" : ""}" data-action="queue-filter" data-filter="${status}">${
+      const activeChip = filter === status;
+      return `<button type="button" role="tab" aria-selected="${activeChip}" class="filter-chip ${activeChip ? "active" : ""}" data-action="queue-filter" data-filter="${status}"><span>${
         status === "all" ? "Tất cả" : esc(STATUS_LABELS[status])
-      } <span class="count">${count}</span></button>`;
+      } <span class="count">${count}</span></span></button>`;
     }).join("");
     const body = !data
-      ? `<div class="empty mt-16"><strong>Đang tải hàng đợi…</strong></div>`
+      ? `<div class="glass-card empty-state"><strong>Đang tải hàng đợi…</strong></div>`
       : state.queue.error
-        ? `<div class="notice danger mt-16">${esc(state.queue.error)}</div>`
+        ? `<div class="notice danger">${esc(state.queue.error)}</div>`
         : records.length === 0
-          ? `<div class="empty mt-16"><strong>Không có việc nào</strong>${
+          ? `<div class="glass-card empty-state"><strong>Không có việc nào</strong>${
               filter === "all" ? "Hãy tìm việc và chọn vào hàng đợi trước." : "Thử chọn bộ lọc trạng thái khác."
             }</div>`
-          : `<div class="queue-list mt-16">${records.map(renderQueueCard).join("")}</div>`;
+          : `<div class="queue-list">${records.map(renderQueueCard).join("")}</div>`;
     return `
-      <div class="stack">
+      <div class="view-stack">
         ${renderRunPanel()}
-        <div class="between">
-          <div class="chip-row">${chips}</div>
-          <button type="button" class="btn btn-sm" data-action="refresh">${icon("refresh")} Làm mới</button>
+        <div class="queue-toolbar">
+          <div class="chip-row" role="tablist" aria-label="Lọc trạng thái hàng đợi">${chips}</div>
+          <button type="button" class="btn btn-glass btn-h-8 btn-px-12 btn-gap-4" data-action="refresh">${icon("refresh")}<span>Làm mới</span></button>
         </div>
         ${body}
       </div>`;
@@ -1110,7 +1265,7 @@
     const cancelBtn = document.getElementById("run-cancel");
     if (cancelBtn && run) {
       cancelBtn.disabled = Boolean(run.cancelling) || state.busy.has("run-cancel");
-      cancelBtn.innerHTML = `${icon("x")} ${run.cancelling ? "Đang hủy…" : "Hủy tiến trình"}`;
+      cancelBtn.innerHTML = `${icon("x")}<span>${run.cancelling ? "Đang hủy…" : "Hủy tiến trình"}</span>`;
     }
     const bar = document.getElementById("run-progress-bar");
     const currentEl = document.getElementById("run-current-text");
@@ -1165,7 +1320,17 @@
       resultsEl.innerHTML = (run.jobs || [])
         .map((job) => {
           const label = job.title ? `${job.title}${job.company ? ` @ ${job.company}` : ""}` : job.ref;
-          return `<span class="badge no-dot ${job.status === "requires_action" ? "requires_action" : job.status}" title="${esc(job.summary || "")}">${esc(label)} · ${esc(STATUS_LABELS[job.status] || job.status)}</span>`;
+          const tone =
+            job.status === "applied"
+              ? "success"
+              : job.status === "failed"
+                ? "error"
+                : job.status === "pending" || job.status === "requires_action"
+                  ? "warning"
+                  : job.status === "processing"
+                    ? "info"
+                    : "neutral";
+          return `<div class="result-banner result-banner-${tone}" title="${esc(job.summary || "")}">${esc(label)} · ${esc(STATUS_LABELS[job.status] || job.status)}</div>`;
         })
         .join("");
     }
@@ -1211,26 +1376,26 @@
     const cv = pending.cv;
     const cvUrl = cv?.url ? apiUrl(cv.url) : "";
     const cvBlock = cv
-      ? `<div>
+      ? `<div class="stack-sm">
           <div class="between">
             <div class="field-label">CV sẽ đính kèm</div>
-            <a class="btn btn-sm" href="${esc(cvUrl)}" target="_blank" rel="noopener noreferrer">${icon("external")} Mở CV trong tab mới</a>
+            <a class="btn btn-sm btn-glass btn-gap-4" href="${esc(cvUrl)}" target="_blank" rel="noopener noreferrer">${icon("external")}<span>Mở CV trong tab mới</span></a>
           </div>
-          <div class="small" style="margin:6px 0 8px">
+          <div class="file-pill">
             <strong>${esc(cv.label || "cv.pdf")}</strong>
-            <span class="badge no-dot neutral">${esc(cv.kind || "cv")}</span>
-            <span class="mono muted">sha256 ${esc(String(cv.sha256 || "").slice(0, 12))}…</span>
+            <span class="badge badge-neutral">${esc(cv.kind || "cv")}</span>
+            <span class="mono">sha256 ${esc(String(cv.sha256 || "").slice(0, 12))}…</span>
           </div>
-          <iframe src="${esc(cvUrl)}" title="Xem trước CV sẽ đính kèm" style="width:100%;height:min(45vh,380px);border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
-          <div class="hint mt-8">Kiểm tra kỹ CV trước khi bấm “Gửi đơn ứng tuyển”. Nếu trình duyệt không hiển thị PDF, bấm “Mở CV trong tab mới”.</div>
+          <iframe class="modal-iframe" src="${esc(cvUrl)}" title="Xem trước CV sẽ đính kèm"></iframe>
+          <div class="hint">Kiểm tra kỹ CV trước khi bấm “Gửi đơn ứng tuyển”. Nếu trình duyệt không hiển thị PDF, bấm “Mở CV trong tab mới”.</div>
         </div>`
-      : `<div class="notice info">Không có thông tin CV để xem trước.</div>`;
+      : `<div class="notice info"><div class="banner-content"><span>Không có thông tin CV để xem trước.</span></div></div>`;
     root.innerHTML = `
       <div class="modal-backdrop" role="presentation">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
           <div class="modal-head">
             <div>
-              <span class="badge requires_action">Chờ bạn xác nhận</span>
+              <span class="badge badge-primary"><span class="badge-dot" aria-hidden="true"></span>Chờ bạn xác nhận</span>
               <h2 id="confirm-title" class="mt-8">Gửi đơn ứng tuyển?</h2>
               <p>${esc(pending.title)} · ${esc(pending.company)}</p>
             </div>
@@ -1251,7 +1416,7 @@
           </div>
           <div class="modal-foot">
             <button type="button" class="btn" data-action="confirm-reject" ${state.confirmBusy ? "disabled" : ""}>Không gửi</button>
-            <button type="button" class="btn btn-accent" data-action="confirm-approve" ${state.confirmBusy ? "disabled" : ""}>${icon("check")} Gửi đơn ứng tuyển</button>
+            <button type="button" class="btn btn-primary btn-gap-4" data-action="confirm-approve" ${state.confirmBusy ? "disabled" : ""}>${icon("check")}<span>Gửi đơn ứng tuyển</span></button>
           </div>
         </div>
       </div>`;
@@ -1271,30 +1436,29 @@
     const loginBlocked = Boolean(browser?.active) || activeRun;
     const loginSuccess = Boolean(browser?.active && browser.mode === "login" && browser.loginDetected);
     const banner = browser?.active
-      ? `<div class="browser-banner">
-          <div>
+      ? `<div class="glass-card glass-card-compact browser-banner">
+          <div class="browser-banner-body">
             <div class="row-wrap">
-              <strong>${loginSuccess ? `Đăng nhập thành công · ${esc(browser.platformLabel)}` : browser.mode === "login" ? `${esc(browserName)} đang mở để đăng nhập · ${esc(browser.platformLabel)}` : `${esc(browserName)} đang mở việc thủ công · ${esc(browser.platformLabel)}`}</strong>
-              ${loginSuccess ? `<span class="badge success no-dot">Đã đăng nhập${browser.loggedInAt ? ` · ${esc(fmtDate(browser.loggedInAt))}` : ""}</span>` : ""}
+              <span class="browser-banner-title">${loginSuccess ? `Đăng nhập thành công · ${esc(browser.platformLabel)}` : browser.mode === "login" ? `${esc(browserName)} đang mở để đăng nhập · ${esc(browser.platformLabel)}` : `${esc(browserName)} đang mở việc thủ công · ${esc(browser.platformLabel)}`}</span>
+              ${loginSuccess ? `<span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>Đã đăng nhập${browser.loggedInAt ? ` · ${esc(fmtDate(browser.loggedInAt))}` : ""}</span>` : ""}
             </div>
-            <div class="small muted mt-8">${esc(browser.title || "Đang tải trang")}</div>
-            <div class="tiny muted mono mt-8">${esc(browser.url)}</div>
-            <div class="small muted mt-8">${
+            <div class="small muted">${esc(browser.title || "Đang tải trang")}</div>
+            <div class="browser-banner-url">${esc(browser.url)}</div>
+            <div class="body-sm muted">${
               loginSuccess
                 ? `Tool đã phát hiện phiên đăng nhập và lưu trạng thái vào máy. Bạn có thể đóng ${browserName}; phiên vẫn được giữ trong profile bền.`
                 : `Đăng nhập / hoàn tất thao tác trực tiếp trong cửa sổ ${browserName}. Không nhập mật khẩu vào tool; phiên được lưu trong profile bền khi đóng cửa sổ.`
             }</div>
           </div>
-          <button type="button" class="btn btn-primary" data-action="browser-close">${icon("x")} Đóng ${esc(browserName)}</button>
+          <button type="button" class="btn btn-primary btn-gap-4" data-action="browser-close">${icon("x")}<span>Đóng ${esc(browserName)}</span></button>
         </div>`
-      : `<div class="notice info">Chưa có cửa sổ ${esc(browserName)} thủ công nào. Mở một nền tảng bên dưới để đăng nhập trước khi chạy ứng tuyển.</div>`;
+      : `<div class="banner banner-info"><div class="banner-content">${icon("info")}<span>Chưa có cửa sổ ${esc(browserName)} thủ công nào. Mở một nền tảng bên dưới để đăng nhập trước khi chạy ứng tuyển.</span></div></div>`;
     const loggedPlatforms = Object.values(browserLogins);
     const loginSummary = loggedPlatforms.length
-      ? `<div class="notice info">
-          <strong>Đã đăng nhập thành công trên máy:</strong>
-          ${loggedPlatforms
+      ? `<div class="banner banner-success">
+          <div class="banner-content">${icon("check_circle")}<span><strong>Đã đăng nhập thành công trên máy:</strong> ${loggedPlatforms
             .map((record) => `${esc(record.platformLabel || record.platform)} (${esc(fmtDate(record.loggedInAt))})`)
-            .join(" · ")}
+            .join(" · ")}</span></div>
         </div>`
       : "";
     const cards = platforms
@@ -1307,38 +1471,40 @@
             : null);
         const loginDisabled = loginBlocked || !platform.loginUrl || Boolean(platform.manualOnly);
         const buttonLabel = activeHere ? "Đang mở" : loginRecord ? "Đăng nhập lại" : "Mở đăng nhập";
+        const dotBadge = (tone, label) =>
+          `<span class="badge badge-${tone}"><span class="badge-dot" aria-hidden="true"></span>${esc(label)}</span>`;
         return `
-          <article class="platform-card">
-            <div class="between">
-              <h3>${esc(platform.label)}</h3>
+          <article class="glass-card glass-card-compact platform-card">
+            <div class="platform-head">
+              <h3 class="platform-name">${esc(platform.label)}</h3>
               ${levelBadge(platform.supportLevel)}
             </div>
-            <div class="row-wrap">
+            <div class="platform-badges">
               ${
                 platform.manualOnly
-                  ? `<span class="badge no-dot warn">Thủ công</span>`
+                  ? dotBadge("warning", "Thủ công")
                   : platform.requiresLogin === true
-                    ? `<span class="badge no-dot neutral">Cần đăng nhập</span>`
+                    ? dotBadge("neutral", "Cần đăng nhập")
                     : platform.requiresLogin === "unknown"
-                      ? `<span class="badge no-dot neutral">Đăng nhập ?</span>`
-                      : `<span class="badge no-dot success">Không cần đăng nhập</span>`
+                      ? dotBadge("neutral", "Đăng nhập ?")
+                      : dotBadge("success", "Không cần đăng nhập")
               }
-              ${loginRecord ? `<span class="badge no-dot success">Đã đăng nhập${loginRecord.loggedInAt ? ` · ${esc(fmtDate(loginRecord.loggedInAt))}` : ""}</span>` : ""}
-              <span class="badge no-dot ${platform.verification === "submit-verified" ? "success" : "neutral"}">${esc(platform.verification || "chưa kiểm chứng")}</span>
+              ${loginRecord ? dotBadge("success", `Đã đăng nhập${loginRecord.loggedInAt ? ` · ${fmtDate(loginRecord.loggedInAt)}` : ""}`) : ""}
+              ${dotBadge(platform.verification === "submit-verified" ? "success" : "neutral", platform.verification || "chưa kiểm chứng")}
             </div>
-            <div class="platform-note">${esc(platform.notes || "")}</div>
-            <div class="tiny muted mono">${esc((platform.hosts || [])[0] || "")}</div>
+            <p class="platform-note">${esc(platform.notes || "")}</p>
+            <div class="platform-host">${esc((platform.hosts || [])[0] || "")}</div>
             <div class="platform-foot">
-              <span class="tiny muted">${esc(platform.id)}</span>
-              <div class="row-wrap">
-                <button type="button" class="btn btn-sm btn-soft" data-action="browser-login" data-platform="${esc(platform.id)}" ${
+              <span class="platform-id">${esc(platform.id)}</span>
+              <div class="platform-actions">
+                <button type="button" class="btn btn-glass btn-sm btn-px-12 btn-gap-4" data-action="browser-login" data-platform="${esc(platform.id)}" ${
                   loginDisabled ? "disabled" : ""
-                }>${icon("login")} ${esc(buttonLabel)}</button>
+                }>${icon("login")}<span>${esc(buttonLabel)}</span></button>
                 ${
                   loginRecord
-                    ? `<button type="button" class="btn btn-sm" data-action="browser-logout" data-platform="${esc(platform.id)}" data-label="${esc(platform.label)}" ${
+                    ? `<button type="button" class="btn btn-outline btn-sm btn-px-12 btn-gap-4" data-action="browser-logout" data-platform="${esc(platform.id)}" data-label="${esc(platform.label)}" ${
                         activeRun ? "disabled" : ""
-                      }>${icon("logout")} Đăng xuất</button>`
+                      }>${icon("logout")}<span>Đăng xuất</span></button>`
                     : ""
                 }
               </div>
@@ -1347,13 +1513,16 @@
       })
       .join("");
     return `
-      <div class="stack">
+      <div class="view-stack">
         ${banner}
         ${loginSummary}
-        ${activeRun ? `<div class="notice">Không thể mở ${esc(browserName)} thủ công khi tiến trình ứng tuyển đang chạy. Hãy vào Hàng đợi để xem hoặc hủy tiến trình.</div>` : ""}
-        <div class="section-head">
-          <div><h2>Nền tảng tuyển dụng</h2><p>Hỗ trợ ${platforms.length} nền tảng Việt Nam. Mở ${esc(browserName)} ở chế độ hiển thị để tự đăng nhập — tool không lưu mật khẩu, không vượt CAPTCHA/MFA.</p></div>
-          <button type="button" class="btn btn-sm" data-action="refresh">${icon("refresh")} Làm mới</button>
+        ${activeRun ? `<div class="banner banner-warning"><div class="banner-content">${icon("warning_amber")}<span>Không thể mở ${esc(browserName)} thủ công khi tiến trình ứng tuyển đang chạy. Hãy vào Hàng đợi để xem hoặc hủy tiến trình.</span></div></div>` : ""}
+        <div class="section-head-row">
+          <div>
+            <h2 class="section-head-title">Nền tảng tuyển dụng</h2>
+            <p class="section-head-sub">Hỗ trợ ${platforms.length} nền tảng Việt Nam. Mở ${esc(browserName)} ở chế độ hiển thị để tự đăng nhập — tool không lưu mật khẩu, không vượt CAPTCHA/MFA.</p>
+          </div>
+          <button type="button" class="btn btn-glass btn-h-8 btn-gap-4" data-action="refresh">${icon("refresh")}<span>Làm mới</span></button>
         </div>
         <div class="platform-grid">${cards}</div>
       </div>`;
@@ -1433,42 +1602,45 @@
     const site = settings.site || {};
     if (!acc.hasToken) {
       const loginUrl = state.pendingAuthorizeUrl ? safeUrl(state.pendingAuthorizeUrl) : "";
-      return `<section class="card settings-section">
-        <h2>Tài khoản website</h2>
+      return `<section class="glass-card settings-card">
+        <h2 class="settings-title">Tài khoản website</h2>
         <p class="section-desc">Đăng nhập bằng Google trên website để đồng bộ tin tuyển dụng, CV và hồ sơ cá nhân.</p>
         <form id="account-site-form" class="inline-controls">
           <div class="field span-2"><label for="cfg-site-url">Địa chỉ website</label>
             <input id="cfg-site-url" name="siteUrl" class="input" type="url" placeholder="http://localhost:3000" value="${esc(site.siteUrl || "")}" required /></div>
           <button type="submit" class="btn">Lưu địa chỉ</button>
-          <button type="button" class="btn btn-primary" data-action="account-login">${icon("login")} Đăng nhập với Google (website)</button>
+          <button type="button" class="btn btn-primary btn-gap-4" data-action="account-login">${icon("login")}<span>Đăng nhập với Google (website)</span></button>
         </form>
-        ${loginUrl && loginUrl !== "#" ? `<div class="notice mt-8">
-          Nếu trình duyệt không tự mở, <a href="${esc(loginUrl)}" target="_blank" rel="noopener noreferrer">bấm vào đây để đăng nhập Google</a>.
+        ${loginUrl && loginUrl !== "#" ? `<div class="notice">
+          <div class="banner-content"><span>Nếu trình duyệt không tự mở, <a href="${esc(loginUrl)}" target="_blank" rel="noopener noreferrer">bấm vào đây để đăng nhập Google</a>.</span></div>
         </div>` : ""}
-        ${acc.syncWarning || acc.error ? `<div class="notice mt-8">${esc(acc.syncWarning || acc.error)}</div>` : ""}
+        ${acc.syncWarning || acc.error ? `<div class="notice">${esc(acc.syncWarning || acc.error)}</div>` : ""}
       </section>`;
     }
-    return `<section class="card settings-section">
-      <h2>Tài khoản website</h2>
+    return `<section class="glass-card settings-card">
+      <div class="between">
+        <h2 class="settings-title">Tài khoản website</h2>
+        <span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>Đã kết nối</span>
+      </div>
       <table class="kv-table">
         <tr><td>Tài khoản</td><td>${esc(account?.name || "—")} &lt;${esc(account?.email || account?.id || "—")}&gt;</td></tr>
         <tr><td>Website</td><td class="mono">${esc(acc.siteUrl || site.siteUrl || "")}</td></tr>
         <tr><td>Đồng bộ gần nhất</td><td>${esc(acc.syncedAt ? fmtDate(acc.syncedAt) : "chưa đồng bộ")} · ${esc(String(acc.jobCount ?? 0))} tin${acc.stale ? " · <strong>cần đồng bộ lại</strong>" : ""}</td></tr>
       </table>
-      <div class="row-wrap mt-12">
-        <button type="button" class="btn btn-primary" data-action="account-sync">${icon("refresh")} Đồng bộ ngay</button>
+      <div class="row-wrap">
+        <button type="button" class="btn btn-primary btn-gap-4" data-action="account-sync">${icon("refresh")}<span>Đồng bộ ngay</span></button>
         <button type="button" class="btn" data-action="account-logout">Đăng xuất</button>
       </div>
-      ${acc.syncWarning || acc.error ? `<div class="notice mt-8">${esc(acc.syncWarning || acc.error)}</div>` : ""}
+      ${acc.syncWarning || acc.error ? `<div class="notice">${esc(acc.syncWarning || acc.error)}</div>` : ""}
     </section>`;
   }
 
   function renderSettingsView() {
     if (state.settingsError) {
-      return `<div class="notice danger">Không tải được cài đặt: ${esc(state.settingsError)} <button type="button" class="btn btn-sm" data-action="refresh">Thử lại</button></div>`;
+      return `<div class="notice danger"><div class="banner-content">${icon("warning")}<span>Không tải được cài đặt: ${esc(state.settingsError)}</span></div><button type="button" class="btn btn-sm" data-action="refresh">Thử lại</button></div>`;
     }
     const settings = state.settings;
-    if (!settings) return `<div class="empty">Đang tải cài đặt…</div>`;
+    if (!settings) return `<div class="glass-card"><div class="empty">Đang tải cài đặt…</div></div>`;
     const overview = state.overview || {};
     const profile = overview.profile;
     const site = settings.site || {};
@@ -1505,11 +1677,11 @@
     const detected = browser.detected || {};
     const detectedRow = (id, label) => {
       const item = detected[id];
-      return `<div class="between"><span class="muted">${esc(label)}</span><strong>${item?.available ? `Tìm thấy: ${esc(item.path || "")}` : "Không tìm thấy"}</strong></div>`;
+      return `<div class="browser-status-row"><span class="muted">${esc(label)}</span><strong class="break-all">${item?.available ? `Tìm thấy: ${esc(item.path || "")}` : "Không tìm thấy"}</strong></div>`;
     };
     const browserSection = `
-      <section class="card settings-section" id="browser-settings-section">
-        <h2>Trình duyệt</h2>
+      <section class="glass-card settings-card" id="browser-settings-section">
+        <h2 class="settings-title">Trình duyệt</h2>
         <p class="section-desc">Chọn trình duyệt dùng cho đăng nhập thủ công, ứng tuyển và đăng xuất. Mỗi trình duyệt lưu phiên đăng nhập riêng; khi đổi trình duyệt bạn cần đăng nhập lại trong trình duyệt mới.</p>
         <form id="browser-config-form" class="stack" data-saved-engine="${esc(browserEngine)}" data-configured-path="${esc(browser.configuredPath || "")}">
           <div class="form-grid">
@@ -1531,15 +1703,15 @@
             ${detectedRow("brave", "Brave")}
           </div>
           <div class="row-wrap">
-            <button type="submit" class="btn btn-primary">${icon("check")} Lưu trình duyệt</button>
+            <button type="submit" class="btn btn-primary btn-gap-4">${icon("check")}<span>Lưu trình duyệt</span></button>
             <span class="hint">Đang dùng profile: <span class="mono">${esc(browser.profileDir || "")}</span></span>
           </div>
         </form>
       </section>`;
 
     const configForm = `
-      <section class="card settings-section">
-        <h2>Cấu hình &amp; giới hạn</h2>
+      <section class="glass-card settings-card">
+        <h2 class="settings-title">Cấu hình &amp; giới hạn</h2>
         <p class="section-desc">Các giá trị này được lưu trong <span class="mono">${esc(settings.configPath || "config.json")}</span>. Biến môi trường <span class="mono">JOB_AGENT_*</span> có thể ghi đè khi chạy.</p>
         <form id="settings-config-form" class="stack">
           <div class="form-grid">
@@ -1569,15 +1741,15 @@
             <label class="check"><input type="checkbox" name="autoSubmit" ${limits.autoSubmit ? "checked" : ""} /><div><strong>Mặc định tự động gửi</strong><small>Nguy hiểm: bỏ qua xác nhận. Khuyến nghị để tắt.</small></div></label>
           </div>
           <div class="row-wrap">
-            <button type="submit" class="btn btn-primary">${icon("check")} Lưu cấu hình</button>
+            <button type="submit" class="btn btn-primary btn-gap-4">${icon("check")}<span>Lưu cấu hình</span></button>
             <span class="hint">Khoá bí mật không nằm trong file này.</span>
           </div>
         </form>
       </section>`;
 
     const llmKeyForm = `
-      <section class="card settings-section">
-        <h2>LLM API key &amp; nhà cung cấp</h2>
+      <section class="glass-card settings-card">
+        <h2 class="settings-title">LLM API key &amp; nhà cung cấp</h2>
         <p class="section-desc">Chọn nhà cung cấp: OpenAI, Anthropic, Google Gemini hoặc Custom provider. Tool chỉ dùng API key riêng của bạn và không đọc <span class="mono">LLM_*</span> từ <span class="mono">.env</span> của website.</p>
         <form id="llm-key-form" class="stack">
           <div class="form-grid">
@@ -1612,53 +1784,53 @@
             </div>
           </div>
           <div class="row-wrap">
-            <button type="submit" class="btn btn-accent">${icon("key")} Lưu cấu hình LLM</button>
+            <button type="submit" class="btn btn-primary btn-gap-4">${icon("key")}<span>Lưu cấu hình LLM</span></button>
             ${llm.hasKey ? `<button type="button" class="btn" data-action="llm-key-clear">Xoá key</button>` : ""}
           </div>
         </form>
-        <div class="hint mt-8">Key được lưu mã hoá AES-256-GCM trong SecretStore của tool; chỉ dùng cho các request tới <span class="mono">${esc(llm.baseUrl || "")}</span> (${esc(providerPreset.label)} · ${esc(formatPreset.label)}). Tool không đọc <span class="mono">LLM_API_KEY</span>/<span class="mono">LLM_BASE_URL</span>/<span class="mono">LLM_MODEL</span> từ <span class="mono">.env</span> của website.</div>
+        <div class="hint">Key được lưu mã hoá AES-256-GCM trong SecretStore của tool; chỉ dùng cho các request tới <span class="mono">${esc(llm.baseUrl || "")}</span> (${esc(providerPreset.label)} · ${esc(formatPreset.label)}). Tool không đọc <span class="mono">LLM_API_KEY</span>/<span class="mono">LLM_BASE_URL</span>/<span class="mono">LLM_MODEL</span> từ <span class="mono">.env</span> của website.</div>
       </section>`;
 
     const cvSection = `
-      <section class="card settings-section">
-        <div class="section-head">
+      <section class="glass-card settings-card">
+        <div class="card-head">
           <div>
-            <h2>CV &amp; tài liệu</h2>
+            <h2 class="settings-title">CV &amp; tài liệu</h2>
             <p class="section-desc">Tool tái sử dụng CV/hồ sơ từ Wenji jobs và render PDF bằng đúng mẫu của website. CV chuẩn bị được lưu trong <span class="mono">${esc(settings.homeDir || "")}/cv</span>.</p>
           </div>
-          <button type="button" class="btn btn-sm" data-action="refresh">${icon("refresh")} Làm mới</button>
+          <button type="button" class="btn btn-glass btn-h-8 btn-gap-4" data-action="refresh">${icon("refresh")}<span>Làm mới</span></button>
         </div>
-        <div class="between">
-          <div class="small"><strong>CV hiện tại:</strong> ${esc(cv.summary || "chưa có")}</div>
+        <div class="cv-summary-row">
+          <div class="cv-summary-text"><strong>CV hiện tại:</strong> ${esc(cv.summary || "chưa có")}</div>
           ${
             cv.summary && cv.summary !== "none"
-              ? `<button type="button" class="btn btn-primary btn-sm" data-action="cv-view">${icon("file")} Xem CV</button>`
+              ? `<button type="button" class="btn btn-primary btn-sm btn-px-12 btn-gap-4" data-action="cv-view">${icon("file")}<span>Xem CV</span></button>`
               : `<span class="hint">Chưa có CV để xem</span>`
           }
         </div>
         ${
           lastAtt
-            ? `<div class="evidence-box mt-12"><strong>Đã chuẩn bị:</strong> ${esc(lastAtt.label)} (${esc(lastAtt.kind)}) · sha256 ${esc(String(lastAtt.sha256 || "").slice(0, 16))}…</div>`
+            ? `<div class="evidence-box"><strong>Đã chuẩn bị:</strong> ${esc(lastAtt.label)} (${esc(lastAtt.kind)}) · sha256 ${esc(String(lastAtt.sha256 || "").slice(0, 16))}…</div>`
             : ""
         }
         ${
           (cv.documents || []).length > 0
             ? `<div class="divider"></div><div class="field-label">Tạo PDF từ resume document</div>
-              <div class="list">
+              <div>
                 ${cv.documents
                   .map(
                     (doc) => `
-                  <div class="list-item">
+                  <div class="list-item-row">
                     <div class="list-main">
                       <div class="list-title">${esc(doc.title || doc.id)}</div>
                       <div class="list-sub">v${esc(String(doc.currentVersion))} · ${esc(doc.language)} · ${esc(doc.templateId)} · cập nhật ${esc(fmtDate(doc.updatedAt))}</div>
                     </div>
-                    <button type="button" class="btn btn-sm" data-action="cv-doc" data-id="${esc(doc.id)}">Tạo PDF &amp; dùng CV này</button>
+                    <button type="button" class="btn btn-glass btn-sm btn-px-12" data-action="cv-doc" data-id="${esc(doc.id)}">Tạo PDF &amp; dùng CV này</button>
                   </div>`,
                   )
                   .join("")}
               </div>`
-            : `<div class="hint mt-8">Tài khoản chưa có resume document; tool sẽ dùng PDF export hoặc CV base nếu có.</div>`
+            : `<div class="hint">Tài khoản chưa có resume document; tool sẽ dùng PDF export hoặc CV base nếu có.</div>`
         }
         <div class="divider"></div>
         <form id="cv-upload-form" class="inline-controls">
@@ -1666,17 +1838,17 @@
             <label for="cv-file-input">Tải lên CV PDF khác</label>
             <input id="cv-file-input" class="input" type="file" accept="application/pdf,.pdf" required />
           </div>
-          <button type="submit" class="btn">${icon("file")} Tải lên &amp; chuẩn bị</button>
+          <button type="submit" class="btn btn-gap-4">${icon("file")}<span>Tải lên &amp; chuẩn bị</span></button>
         </form>
-        <div class="hint mt-8">Chỉ nhận file PDF (tối đa 10 MB). File được lưu riêng trong thư mục tool.</div>
+        <div class="hint">Chỉ nhận file PDF (tối đa 10 MB). File được lưu riêng trong thư mục tool.</div>
         ${
           (cv.files || []).length > 0
             ? `<div class="divider"></div><div class="field-label">File CV trong thư mục tool (${cv.files.length})</div>
-              <div class="list">${cv.files
+              <div>${cv.files
                 .slice(0, 10)
                 .map(
                   (file) => `
-                  <div class="list-item">
+                  <div class="list-item-row">
                     <div class="list-main"><div class="list-title mono">${esc(file.name)}</div><div class="list-sub">${esc(fmtBytes(file.size))} · ${esc(fmtDate(file.mtime))}</div></div>
                   </div>`,
                 )
@@ -1686,17 +1858,18 @@
       </section>`;
 
     const answersSection = `
-      <section class="card settings-section">
-        <h2>Câu trả lời ứng tuyển</h2>
+      <section class="glass-card settings-card">
+        <h2 class="settings-title">Câu trả lời ứng tuyển</h2>
         <p class="section-desc">Đáp án lưu ở đây được dùng khi biểu mẫu hỏi thông tin ngoài CV (lương mong muốn, thời gian báo trước...). Không lưu mật khẩu ở đây.</p>
         ${
           derivedAnswers.length > 0
-            ? `<details class="advanced"><summary>Đáp án tự động từ hồ sơ (${derivedAnswers.length})</summary>
-                <table class="kv-table">${derivedAnswers.map(([key, value]) => `<tr><td class="mono">${esc(key)}</td><td>${esc(value)}</td></tr>`).join("")}</table>
+            ? `<details class="disclosure">
+                <summary class="disclosure-summary">${icon("arrow_right")}<span>Đáp án tự động từ hồ sơ (${derivedAnswers.length})</span></summary>
+                <div class="disclosure-body"><table class="kv-table">${derivedAnswers.map(([key, value]) => `<tr><td class="mono">${esc(key)}</td><td>${esc(value)}</td></tr>`).join("")}</table></div>
               </details>`
             : ""
         }
-        <div class="mt-12">
+        <div>
           ${
             savedAnswers.length === 0
               ? `<div class="hint">Chưa có đáp án tuỳ chỉnh.</div>`
@@ -1706,13 +1879,13 @@
                 <div class="answer-row">
                   <div class="answer-key mono">${esc(key)}</div>
                   <div class="answer-value">${esc(value)}</div>
-                  <button type="button" class="btn btn-sm btn-ghost" data-action="answer-delete" data-key="${esc(key)}" title="Xoá đáp án">${icon("trash")}</button>
+                  <button type="button" class="btn btn-sm btn-ghost btn-icon" data-action="answer-delete" data-key="${esc(key)}" title="Xoá đáp án" aria-label="Xoá đáp án ${esc(key)}">${icon("trash")}</button>
                 </div>`,
                   )
                   .join("")
           }
         </div>
-        <form id="answers-add-form" class="inline-controls mt-12">
+        <form id="answers-add-form" class="inline-controls">
           <div class="field"><label for="answer-key">Tên trường (key)</label><input id="answer-key" class="input" type="text" placeholder="expected_salary" pattern="[A-Za-z0-9_.-]{1,60}" required /></div>
           <div class="field"><label for="answer-value">Giá trị</label><input id="answer-value" class="input" type="text" placeholder="20 triệu" required /></div>
           <button type="submit" class="btn">Thêm / cập nhật</button>
@@ -1720,8 +1893,8 @@
       </section>`;
 
     const secretsSection = `
-      <section class="card settings-section">
-        <h2>Secrets &amp; che log</h2>
+      <section class="glass-card settings-card">
+        <h2 class="settings-title">Secrets &amp; che log</h2>
         <p class="section-desc">Giá trị được mã hoá AES-256-GCM, không hiển thị lại và được tự động che khỏi log/lỗi. Không nhập mật khẩu tài khoản tuyển dụng — hãy đăng nhập thủ công trong trình duyệt.</p>
         ${
           secrets.length === 0
@@ -1732,12 +1905,12 @@
                 <div class="answer-row">
                   <div class="answer-key mono">${esc(name)}</div>
                   <div class="answer-value muted">•••••••• (đã mã hoá)</div>
-                  <button type="button" class="btn btn-sm btn-ghost" data-action="secret-delete" data-name="${esc(name)}" title="Xoá secret">${icon("trash")}</button>
+                  <button type="button" class="btn btn-sm btn-ghost btn-icon" data-action="secret-delete" data-name="${esc(name)}" title="Xoá secret" aria-label="Xoá secret ${esc(name)}">${icon("trash")}</button>
                 </div>`,
                 )
                 .join("")}</div>`
         }
-        <form id="secrets-add-form" class="inline-controls mt-12">
+        <form id="secrets-add-form" class="inline-controls">
           <div class="field"><label for="secret-name">Tên secret</label><input id="secret-name" class="input" type="text" placeholder="portal_token" pattern="[A-Za-z0-9_.-]{1,80}" required /></div>
           <div class="field"><label for="secret-value">Giá trị</label><input id="secret-value" class="input" type="password" autocomplete="off" required /></div>
           <button type="submit" class="btn">Lưu secret</button>
@@ -1765,10 +1938,14 @@
         <input id="${id}" name="${esc(name)}" class="input" type="${type}" value="${esc(value || "")}" placeholder="${esc(placeholder)}" data-baseline="${esc(value || "")}" data-local-override="${localOverrides[name] !== undefined ? "1" : "0"}" />
       </div>`;
     const profileSummary = `
-      <div class="card settings-section">
+      <div class="glass-card settings-card">
         <div class="between">
-          <h2>Hồ sơ hiện tại</h2>
-          ${localProfile.count > 0 ? `<span class="badge no-dot warn">Đang dùng ${localProfile.count} trường sửa trên máy</span>` : `<span class="badge no-dot neutral">Đọc từ website</span>`}
+          <h2 class="settings-title">Hồ sơ hiện tại</h2>
+          ${
+            localProfile.count > 0
+              ? `<span class="badge badge-warning"><span class="badge-dot" aria-hidden="true"></span>Đang dùng ${localProfile.count} trường sửa trên máy</span>`
+              : `<span class="badge badge-neutral"><span class="badge-dot" aria-hidden="true"></span>Đọc từ website</span>`
+          }
         </div>
         <p class="section-desc">Thông tin cơ bản có thể sửa trực tiếp. Thay đổi <strong>chỉ lưu trên máy này</strong> và <strong>không đồng bộ lên website</strong>.</p>
         <form id="profile-local-form" class="stack">
@@ -1776,15 +1953,15 @@
             ${profileField("profile-local-name", "name", "Họ và tên", profileValues.name)}
             ${profileField("profile-local-email", "email", "Email", profileValues.email, "email")}
             ${profileField("profile-local-phone", "phone", "Số điện thoại", profileValues.phone, "tel")}
-            ${profileField("profile-local-location", "location", "Địa điểm hiện tại", profileValues.location, "text", "Hà Nội, Hồ Chí Minh…")}
+            ${profileField("profile-local-location", "location", "Địa điểm hiện tại", profileValues.location, "text", "Hà Nội, Hồ Chí Minh...")}
             ${profileField("profile-local-headline", "headline", "Headline / chức danh", profileValues.headline, "text", "Ví dụ: Backend Developer")}
-            ${profileField("profile-local-website", "website", "Website / portfolio", profileValues.website, "text", "https://…")}
+            ${profileField("profile-local-website", "website", "Website / portfolio", profileValues.website, "text", "https://...")}
             ${profileField("profile-local-target-role", "targetRole", "Vị trí mục tiêu", profileValues.targetRole)}
             ${profileField("profile-local-target-location", "targetLocation", "Địa điểm mong muốn", profileValues.targetLocation)}
             ${profileField("profile-local-desired-salary", "desiredSalary", "Lương mong muốn", profileValues.desiredSalary)}
           </div>
           <div class="row-wrap">
-            <button type="submit" class="btn btn-primary">${icon("check")} Lưu hồ sơ trên máy</button>
+            <button type="submit" class="btn btn-primary btn-gap-4">${icon("check")}<span>Lưu hồ sơ trên máy</span></button>
             ${localProfile.count > 0 ? `<button type="button" class="btn" data-action="profile-local-reset">Xoá sửa trên máy</button>` : ""}
             <span class="hint">Lưu tại <span class="mono">${esc(settings.homeDir || "")}/profile.local.json</span>. Để trống một trường để dùng lại dữ liệu đồng bộ từ website.</span>
           </div>
@@ -1800,7 +1977,7 @@
       </div>`;
 
     return `
-      <div class="stack">
+      <div class="view-stack">
         ${accountSection}
         ${profileSummary}
         ${configForm}
@@ -1887,19 +2064,19 @@
           <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cv-modal-title">
             <div class="modal-head">
               <div>
-                <span class="badge no-dot neutral">${icon("file")} CV</span>
+                <span class="badge badge-neutral">${icon("file")}<span>CV</span></span>
                 <h2 id="cv-modal-title" class="mt-8">Xem trước CV</h2>
                 <p>${esc(cvLabel)}</p>
               </div>
               <button type="button" class="btn btn-icon btn-ghost" data-action="modal-close" aria-label="Đóng">${icon("x")}</button>
             </div>
             <div class="modal-body">
-              <iframe src="${esc(cvUrl)}" title="Xem trước CV" style="width:100%;height:min(55vh,480px);border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
+              <iframe class="modal-iframe modal-iframe-tall" src="${esc(cvUrl)}" title="Xem trước CV"></iframe>
               <div class="hint">Nếu trình duyệt không hiển thị PDF trong khung, bấm “Mở CV trong tab mới”.</div>
             </div>
             <div class="modal-foot">
               <button type="button" class="btn" data-action="modal-close">Đóng</button>
-              <a class="btn btn-primary" href="${esc(cvUrl)}" target="_blank" rel="noopener noreferrer">${icon("external")} Mở CV trong tab mới</a>
+              <a class="btn btn-primary btn-gap-4" href="${esc(cvUrl)}" target="_blank" rel="noopener noreferrer">${icon("external")}<span>Mở CV trong tab mới</span></a>
             </div>
           </div>
         </div>`;
@@ -1943,28 +2120,31 @@
         ].join("")
       : "";
     const aiBlock = match?.ai
-      ? `<div class="notice info"><strong>AI đánh giá ${esc(String(match.ai.score))}/5:</strong> ${esc(match.ai.reason)}
-          ${(match.ai.matchedSkills || []).length ? `<div class="tag-row">${match.ai.matchedSkills.map((s) => `<span class="tag good">${esc(s)}</span>`).join("")}</div>` : ""}
-          ${(match.ai.missingSkills || []).length ? `<div class="tag-row">${match.ai.missingSkills.map((s) => `<span class="tag bad">${esc(s)}</span>`).join("")}</div>` : ""}
+      ? `<div class="evidence-box">
+          <strong>AI đánh giá ${esc(String(match.ai.score))}/5:</strong> ${esc(match.ai.reason)}
+          ${(match.ai.matchedSkills || []).length ? `<div class="tag-row mt-8">${match.ai.matchedSkills.map((s) => `<span class="tag good">${esc(s)}</span>`).join("")}</div>` : ""}
+          ${(match.ai.missingSkills || []).length ? `<div class="tag-row mt-8">${match.ai.missingSkills.map((s) => `<span class="tag bad">${esc(s)}</span>`).join("")}</div>` : ""}
         </div>`
       : "";
     const appBlock = application
-      ? `<div class="notice info">Trạng thái trong hàng đợi: ${statusBadge(application.status)} ${application.reason ? `· lý do: ${esc(application.reason)}` : ""}</div>`
+      ? `<div class="evidence-box">Trạng thái trong hàng đợi: ${statusBadge(application.status)} ${application.reason ? `· lý do: ${esc(application.reason)}` : ""}</div>`
       : "";
     const isBlocked = application && ["applied", "processing"].includes(application.status);
     const selectButton = isBlocked
       ? ""
-      : `<button type="button" class="btn btn-accent" data-action="job-select" data-id="${esc(job.id)}">${icon("check")} ${application ? "Chọn lại vào hàng đợi" : "Chọn ứng tuyển"}</button>`;
+      : `<button type="button" class="btn btn-primary btn-gap-4" data-action="job-select" data-id="${esc(job.id)}">${icon("check")}<span>${application ? "Chọn lại vào hàng đợi" : "Chọn ứng tuyển"}</span></button>`;
     const skipButton =
       application && ["applied", "processing"].includes(application.status)
         ? ""
         : `<button type="button" class="btn" data-action="job-skip" data-id="${esc(job.id)}">Bỏ qua</button>`;
+    const dotBadge = (tone, label) =>
+      `<span class="badge badge-${tone}"><span class="badge-dot" aria-hidden="true"></span>${esc(label)}</span>`;
     return `
       <div class="modal-backdrop" data-modal-backdrop="1">
         <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="job-modal-title">
           <div class="modal-head">
             <div>
-              <span class="badge no-dot neutral">${esc(adapter.label || job.source)}</span>
+              ${dotBadge("neutral", adapter.label || job.source)}
               <h2 id="job-modal-title" class="mt-8">${esc(job.title)}</h2>
               <p>${esc(job.company)} · ${esc(job.location || "Không ghi địa điểm")} · ${esc(adapter.label || job.source)}</p>
             </div>
@@ -1972,9 +2152,9 @@
           </div>
           <div class="modal-body">
             <div class="row-wrap">
-              <span class="badge no-dot neutral">Hỗ trợ ${esc(adapter.supportLevel || "?")}</span>
-              <span class="badge no-dot neutral">${esc(adapter.verification || "chưa kiểm chứng")}</span>
-              ${adapter.manualOnly ? `<span class="badge no-dot warn">Thủ công</span>` : adapter.requiresLogin === true ? `<span class="badge no-dot neutral">Cần đăng nhập</span>` : ""}
+              ${dotBadge("neutral", `Hỗ trợ ${adapter.supportLevel || "?"}`)}
+              ${dotBadge(adapter.verification === "submit-verified" ? "success" : "neutral", adapter.verification || "chưa kiểm chứng")}
+              ${adapter.manualOnly ? dotBadge("warning", "Thủ công") : adapter.requiresLogin === true ? dotBadge("neutral", "Cần đăng nhập") : ""}
               ${job.postedAt ? `<span class="small muted">Đăng ${esc(fmtDate(job.postedAt))}</span>` : ""}
               ${job.validThrough ? `<span class="small muted">Hạn ${esc(fmtDate(job.validThrough))}</span>` : ""}
             </div>
@@ -1987,12 +2167,12 @@
                 : ""
             }
             ${sections || `<div class="hint">Tin tuyển dụng không có mô tả chi tiết trong dữ liệu.</div>`}
-            <div class="small muted">URL: <span class="mono">${esc(job.url)}</span></div>
+            <div class="small muted break-all">URL: <span class="mono">${esc(job.url)}</span></div>
           </div>
           <div class="modal-foot">
             <button type="button" class="btn btn-ghost" data-action="modal-close">Đóng</button>
-            <a class="btn" href="${esc(safeUrl(job.url))}" target="_blank" rel="noreferrer noopener">${icon("external")} Mở tin gốc</a>
-            <button type="button" class="btn" data-action="browser-open" data-ref="${esc(job.id)}">${icon("firefox")} Mở thủ công</button>
+            <a class="btn btn-gap-4" href="${esc(safeUrl(job.url))}" target="_blank" rel="noreferrer noopener">${icon("external")}<span>Mở tin gốc</span></a>
+            <button type="button" class="btn btn-gap-4" data-action="browser-open" data-ref="${esc(job.id)}">${icon("public")}<span>Mở thủ công</span></button>
             ${skipButton}
             ${selectButton}
           </div>
@@ -2003,19 +2183,20 @@
   function renderProofModalHtml(record) {
     const conf = record.confirmation || {};
     const imageUrl = apiUrl(`/api/proofs/${encodeURIComponent(record.id)}`);
+    const submitted = conf.verdict === "submitted";
     return `
       <div class="modal-backdrop" data-modal-backdrop="1">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="proof-modal-title">
           <div class="modal-head">
             <div>
-              <span class="badge no-dot ${conf.verdict === "submitted" ? "success" : "neutral"}">${esc(conf.verdict || "bằng chứng")}</span>
+              <span class="badge badge-${submitted ? "success" : "neutral"}"><span class="badge-dot" aria-hidden="true"></span>${esc(conf.verdict || "bằng chứng")}</span>
               <h2 id="proof-modal-title" class="mt-8">${esc(record.job.title)}</h2>
               <p>${esc(record.job.company)} · ${esc(platformName(record.platform))}</p>
             </div>
             <button type="button" class="btn btn-icon btn-ghost" data-action="modal-close" aria-label="Đóng">${icon("x")}</button>
           </div>
           <div class="modal-body">
-            <div class="evidence-box"><strong>Bằng chứng:</strong> ${esc(conf.evidence || "")}</div>
+            <div class="evidence-box ${submitted ? "success" : ""}"><strong>Bằng chứng:</strong> ${esc(conf.evidence || "")}</div>
             <table class="kv-table">
               <tr><td>Kết luận</td><td>${esc(conf.verdict || "—")}</td></tr>
               <tr><td>URL cuối</td><td class="mono">${esc(conf.finalUrl || "—")}</td></tr>
@@ -2990,7 +3171,7 @@
     } catch (error) {
       const app = document.getElementById("app");
       app.className = "app-loading";
-      app.innerHTML = `<div class="boot-card"><div class="brand-mark">Ja</div><div><strong>Không thể kết nối giao diện</strong><p>${esc(error.message)}</p></div></div>`;
+      app.innerHTML = `<div class="boot-card liquid-glass"><div class="brand-mark brand-logo"><img src="/icon.png" alt="" width="40" height="40" /></div><div class="boot-copy"><strong>Không thể kết nối giao diện</strong><p>${esc(error.message)}</p></div></div>`;
       return;
     }
     await Promise.allSettled([loadQueue(), loadSettings()]);

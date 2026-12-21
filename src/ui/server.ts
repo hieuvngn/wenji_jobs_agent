@@ -48,7 +48,15 @@ const STATIC_FILES: Record<string, string> = {
   "/": "index.html",
   "/app.js": "app.js",
   "/app.css": "app.css",
-  "/favicon.svg": "favicon.svg",
+  "/icon.png": "icon.png",
+  "/fonts/instrument-sans-latin-ext.woff2": "fonts/instrument-sans-latin-ext.woff2",
+  "/fonts/instrument-sans-latin.woff2": "fonts/instrument-sans-latin.woff2",
+  "/fonts/plus-jakarta-sans-vietnamese.woff2": "fonts/plus-jakarta-sans-vietnamese.woff2",
+  "/fonts/plus-jakarta-sans-latin-ext.woff2": "fonts/plus-jakarta-sans-latin-ext.woff2",
+  "/fonts/plus-jakarta-sans-latin.woff2": "fonts/plus-jakarta-sans-latin.woff2",
+  "/fonts/red-hat-mono-latin-ext.woff2": "fonts/red-hat-mono-latin-ext.woff2",
+  "/fonts/red-hat-mono-latin.woff2": "fonts/red-hat-mono-latin.woff2",
+  "/fonts/material-symbols-outlined.woff2": "fonts/material-symbols-outlined.woff2",
 };
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -58,6 +66,7 @@ const MIME: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
+  ".woff2": "font/woff2",
 };
 
 type UiEvent = { type: "snapshot" | "run" | "browser" | "refresh"; data: unknown };
@@ -289,7 +298,7 @@ function sendPdfInline(res: ServerResponse, rootPath: string, filePath: string, 
 
 const DENIED_HTML = `<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Personal AI Job Application Tool</title>
+<title>Wenji Jobs</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f3ed;color:#1a1c1c;display:grid;place-items:center;min-height:100vh;margin:0}main{max-width:520px;padding:32px;background:#fff;border:1px solid #e4e4e7;border-radius:18px}code{background:#f1f1f0;padding:2px 6px;border-radius:6px}</style>
 </head><body><main><h1>Phiên làm việc không hợp lệ</h1><p>Hãy mở giao diện bằng lệnh <code>job-agent ui</code> hoặc dùng lối tắt ứng dụng trên desktop. Mỗi lần khởi động tạo một mã truy cập ngẫu nhiên.</p></main></body></html>`;
 
@@ -1009,7 +1018,7 @@ export class UiApp implements UiHost {
     const doctor = await service.getDoctor(ctx);
     return {
       app: {
-        name: "Personal AI Job Application Tool",
+        name: "Wenji Jobs",
         version: "1.2.0",
         homeDir: ctx.config.homeDir,
       },

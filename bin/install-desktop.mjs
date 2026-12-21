@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Creates desktop/menu launchers for the Personal AI Job Application Tool UI.
+ * Creates desktop/menu launchers for the Wenji Jobs UI.
  * Usage: node bin/install-desktop.mjs [--no-desktop-file]
  */
 import fs from "node:fs";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const pkgRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cli = path.join(pkgRoot, "bin", "job-agent.mjs");
-const icon = path.join(pkgRoot, "web", "favicon.svg");
+const icon = path.join(pkgRoot, "web", "icon.png");
 const node = process.execPath;
 
 function desktopEntry(name, comment) {
@@ -31,14 +31,14 @@ StartupNotify=true
 const appsDir = path.join(os.homedir(), ".local", "share", "applications");
 fs.mkdirSync(appsDir, { recursive: true });
 const appFile = path.join(appsDir, "personal-job-agent.desktop");
-fs.writeFileSync(appFile, desktopEntry("Personal AI Job Application Tool", "Tìm việc và tự động ứng tuyển có xác nhận"), { mode: 0o644 });
+fs.writeFileSync(appFile, desktopEntry("Wenji Jobs", "Tìm việc và tự động ứng tuyển có xác nhận"), { mode: 0o644 });
 fs.chmodSync(appFile, 0o644);
 console.log(`Đã tạo lối tắt trong menu ứng dụng: ${appFile}`);
 
 const desktopDir = path.join(os.homedir(), "Desktop");
 if (fs.existsSync(desktopDir)) {
   const desktopFile = path.join(desktopDir, "personal-job-agent.desktop");
-  fs.writeFileSync(desktopFile, desktopEntry("Personal AI Job Application Tool", "Tìm việc và tự động ứng tuyển có xác nhận"), { mode: 0o755 });
+  fs.writeFileSync(desktopFile, desktopEntry("Wenji Jobs", "Tìm việc và tự động ứng tuyển có xác nhận"), { mode: 0o755 });
   fs.chmodSync(desktopFile, 0o755);
   console.log(`Đã tạo lối tắt trên Desktop: ${desktopFile}`);
 }

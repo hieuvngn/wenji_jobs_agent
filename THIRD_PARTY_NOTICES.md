@@ -16,6 +16,15 @@ Adapted parts:
 
 Not copied or used: the Hugging Face job dataset/pipeline, DuckDB library, Python TUI, telemetry, proxy sponsorships, Gmail/Outlook mailbox automation.
 
+## Self-hosted web fonts
+
+The local web UI (`job-agent/web/fonts/`, subsetted `.woff2` files) bundles fonts fetched from Google Fonts so the interface works offline:
+
+- **Instrument Sans** — Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans), SIL Open Font License 1.1.
+- **Plus Jakarta Sans** — Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans), SIL Open Font License 1.1.
+- **Red Hat Mono** — Copyright 2021 Red Hat, Inc. (https://github.com/RedHatOfficial/RedHatFont), SIL Open Font License 1.1.
+- **Material Symbols Outlined** (icon subset) — Copyright Google LLC (https://github.com/google/material-design-icons), Apache License 2.0.
+
 ## AIHawk MIT License
 
 ```
