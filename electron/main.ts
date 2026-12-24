@@ -135,7 +135,7 @@ if (!hasLock) {
   });
 
   app.on("window-all-closed", () => {
-    app.quit();
+    if (!quitting) app.quit();
   });
 
   app.on("before-quit", (event) => {
