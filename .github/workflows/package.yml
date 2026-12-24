@@ -25,6 +25,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run package:linux
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - run: xvfb-run -a node scripts/smoke-electron.mjs --app release/linux-unpacked/wenji-jobs
       - uses: actions/upload-artifact@v4
         with:
@@ -46,7 +47,6 @@ jobs:
       - run: npm run prepare:browsers
       - run: npm run smoke:browsers
       - run: npm run typecheck
-      - run: npm test
       - run: npm run package:win
       - run: node scripts/smoke-electron.mjs --app "release/win-unpacked/Wenji Jobs.exe"
       - uses: actions/upload-artifact@v4

@@ -12,8 +12,8 @@ Có hai cách dùng tool:
 Bản đóng gói Electron đã đi kèm **Playwright Firefox** và **Playwright Chromium headless shell** (dùng để render CV/PDF), nên **không cần** chạy `npx playwright install firefox` hay cài Node.js trên máy đích.
 
 - **Windows x64 (NSIS)**: chạy `Wenji-Jobs-Setup-1.2.0-x64.exe`, chọn thư mục cài đặt; bộ cài tạo lối tắt Desktop và Start Menu. Bản này **chưa ký số** nên Windows SmartScreen có thể cảnh báo.
-- **Linux x64 (deb)**: `sudo apt install ./Wenji-Jobs-1.2.0-amd64.deb` (cài dependency GTK/GBM/ALSA... qua apt).
-- **Linux x64 (AppImage)**: `chmod +x Wenji-Jobs-1.2.0-x86_64.AppImage && ./Wenji-Jobs-1.2.0-x86_64.AppImage`.
+- **Linux x64 (deb, khuyến nghị)**: `sudo apt install ./Wenji-Jobs-1.2.0-amd64.deb` (apt tự cài dependency GTK/GBM/ALSA... và tích hợp sandbox/desktop entry).
+- **Linux x64 (AppImage)**: `chmod +x Wenji-Jobs-1.2.0-x86_64.AppImage && ./Wenji-Jobs-1.2.0-x86_64.AppImage`. AppImage cần FUSE: cài `libfuse2` (Ubuntu < 24.04) hoặc `libfuse2t64`/gói tương ứng, hoặc chạy `./Wenji-Jobs-1.2.0-x86_64.AppImage --appimage-extract-and-run` nếu không có FUSE. Trên Ubuntu 23.10+/24.04, nếu AppImage báo lỗi SUID sandbox/AppArmor (unprivileged user namespaces), hãy dùng bản `.deb`, hoặc workaround bằng `--no-sandbox` (không khuyến nghị — giảm bảo mật) hoặc `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 - Artifact nằm trong `release/`; bản chạy trực tiếp trên Linux là `release/linux-unpacked/wenji-jobs`.
 
 Sau khi cài, mở **Wenji Jobs** từ menu/Desktop là vào ngay giao diện (cửa sổ Electron). Dữ liệu vẫn lưu ở `~/.personal-job-agent` (Windows: `%USERPROFILE%\.personal-job-agent`), dùng chung với CLI nếu bạn chạy thêm từ mã nguồn. Đăng nhập Google mở trình duyệt hệ thống. Bản đầu chưa có auto-update và chưa hỗ trợ macOS; kích thước bộ cài lớn (khoảng vài trăm MB) do đóng gói Electron + Firefox + Chromium headless shell. Hướng dẫn tự build bộ cài xem `README.md`, mục **Đóng gói app desktop (Windows & Linux)**.
@@ -29,7 +29,7 @@ npx playwright install firefox
 
 - `npm install` cài các dependency của tool (`playwright@1.65.2`, `zod`, `tsx`, `typescript`, `vitest`). Tool là package riêng; không sửa dependency của website. Tool **không** cần `pg` hay chuỗi kết nối PostgreSQL.
 - `npx playwright install firefox` tải bản Firefox do Playwright điều khiển (khoảng 110–150 MB) và **chỉ cần khi dùng Firefox** (trình duyệt mặc định) từ mã nguồn/CLI — người dùng bản desktop đã có sẵn Firefox đi kèm. Nếu chọn **Google Chrome** hoặc **Brave**, tool dùng bản cài trên hệ thống nên **không cần** `npx playwright install chromium` và có thể bỏ qua bước tải Firefox; nếu tool không tự phát hiện được, nhập đường dẫn thực thi trong **Cài đặt → Trình duyệt** (xem mục 4).
-- Trên Linux, chỉ khi thiếu thư viện hệ thống mới chạy `npx playwright install-deps` (với Firefox có thể dùng `npx playwright install-deps firefox`; cần quyền sudo).
+- Trên Linux, khi chạy từ mã nguồn/CLI và thiếu thư viện hệ thống mới chạy `npx playwright install-deps` (với Firefox có thể dùng `npx playwright install-deps firefox`; cần quyền sudo). Người dùng bản desktop không cần Node/Playwright: nên cài bản `.deb` (khai báo sẵn dependency) hoặc cài các gói hệ thống tương ứng (GTK/GBM/ALSA/NSS/ATK...) nếu dùng AppImage.
 - Kiểm tra nhanh: `./bin/job-agent.mjs doctor` (báo trình duyệt đang chọn, nguồn, đường dẫn, profile và việc phát hiện Chrome/Brave). `./bin/job-agent.mjs` cần chạy `npm run build` trước (dùng `dist/cli.js`); `npm run cli -- ...` vẫn chạy trực tiếp qua `tsx`.
 
 ### 1.3. Mở giao diện đồ hoạ (không cần gõ lệnh)
@@ -54,7 +54,7 @@ Tạo lối tắt mở giao diện mà không cần terminal (Linux desktop entr
 npm run install-desktop
 ```
 
-Lệnh tạo `~/.local/share/applications/personal-job-agent.desktop` và bản sao trên `~/Desktop/` (nếu có) trỏ tới `node .../bin/job-agent.mjs ui`. Lối tắt này dành cho cách chạy từ mã nguồn (vẫn cần Node/Playwright đã cài một lần); nếu dùng bản desktop Electron thì mở app **Wenji Jobs** trực tiếp. CLI `job-agent ...` vẫn hoạt động song song và dùng chung state/profile trình duyệt/snapshot.
+Lệnh tạo `~/.local/share/applications/personal-job-agent.desktop` và bản sao trên `~/Desktop/` (nếu có) trỏ tới `node .../bin/job-agent.mjs ui`. Lối tắt này dành cho cách chạy từ mã nguồn (vẫn cần Node/Playwright đã cài một lần và đã chạy `npm run build` vì `bin/job-agent.mjs` dùng `dist/cli.js`); nếu dùng bản desktop Electron thì mở app **Wenji Jobs** trực tiếp. CLI `job-agent ...` vẫn hoạt động song song và dùng chung state/profile trình duyệt/snapshot.
 
 ### 1.4. Chuẩn bị phía website & đăng nhập Google
 
@@ -119,11 +119,11 @@ Không có API key: `recommend` vẫn chạy bằng đối chiếu kỹ năng de
 
 ### 4.1. Chọn trình duyệt
 
-Tool dùng **một trình duyệt chung** cho đăng nhập thủ công, ứng tuyển, đăng xuất và CLI: **Playwright Firefox** (mặc định), **Google Chrome** hoặc **Brave** (bản cài trên hệ thống). Không có Chromium bundle đi kèm và tool **không tự fallback** sang trình duyệt khác: nếu trình duyệt đã chọn thiếu hoặc đường dẫn sai, tool báo lỗi kèm hướng dẫn.
+Tool dùng **một trình duyệt chung** cho đăng nhập thủ công, ứng tuyển, đăng xuất và CLI: **Playwright Firefox** (mặc định), **Google Chrome** hoặc **Brave** (bản cài trên hệ thống). Không có Chromium bản đầy đủ đi kèm (bản desktop chỉ kèm Chromium headless shell để render CV/PDF) và tool **không tự fallback** sang trình duyệt khác: nếu trình duyệt đã chọn thiếu hoặc đường dẫn sai, tool báo lỗi kèm hướng dẫn.
 
 - `browser.engine` (`firefox` mặc định | `chrome` | `brave`) hoặc `JOB_AGENT_BROWSER`; ưu tiên biến môi trường > `config.json` > mặc định.
 - `browser.executablePath` hoặc `JOB_AGENT_BROWSER_EXECUTABLE_PATH`: đường dẫn thực thi thủ công cho Chrome/Brave (hỗ trợ `~`); trống = tự động phát hiện. Không áp dụng cho Firefox (Firefox luôn dùng Playwright Firefox).
-- `npx playwright install firefox` chỉ cần khi dùng Firefox từ mã nguồn/CLI (bản desktop đã kèm sẵn). Chrome/Brave dùng bản cài trên máy (Playwright Chromium chỉ điều khiển tiến trình đó) nên **không cần** `npx playwright install chromium`. Nếu Linux thiếu thư viện hệ thống mới cần `npx playwright install-deps` (hoặc `npx playwright install-deps firefox`).
+- `npx playwright install firefox` chỉ cần khi dùng Firefox từ mã nguồn/CLI (bản desktop đã kèm sẵn). Chrome/Brave dùng bản cài trên máy (Playwright Chromium chỉ điều khiển tiến trình đó) nên **không cần** `npx playwright install chromium`. Nếu Linux thiếu thư viện hệ thống, người dùng mã nguồn/CLI mới cần `npx playwright install-deps` (hoặc `npx playwright install-deps firefox`); người dùng bản desktop nên cài bản `.deb` (khai báo dependency) hoặc cài các gói hệ thống tương ứng (GTK/GBM/ALSA/NSS...) nếu dùng AppImage.
 - Tự động phát hiện (khi `executablePath` trống): Chrome/Brave được tìm theo PATH và các vị trí cài phổ biến trên Linux, macOS, Windows (danh sách đầy đủ trong `job-agent/README.md`, mục 5). Không tìm thấy → cài trình duyệt hoặc nhập đường dẫn thực thi trong **Cài đặt → Trình duyệt**. Đường dẫn thủ công phải tồn tại, là file và (trên Linux/macOS) có quyền thực thi.
 - Mỗi trình duyệt có profile riêng trong `~/.personal-job-agent/` (0700): `firefox-profile/`, `chrome-profile/`, `brave-profile/`. Cookie/phiên không dùng chung; `browser-logins.json` v2 lưu trạng thái **Đã đăng nhập** riêng cho từng trình duyệt (file v1 cũ được đọc như của Firefox). **Khi đổi trình duyệt**, profile mới chưa có phiên nên bạn cần đăng nhập lại thủ công từng nền tảng; quay lại trình duyệt cũ thì phiên/trạng thái cũ vẫn còn.
 - Không thể đổi trình duyệt/đường dẫn khi tiến trình ứng tuyển đang chạy hoặc cửa sổ trình duyệt thủ công đang mở. Khi lưu, tool kiểm tra Playwright Firefox (nếu chọn Firefox) hoặc Chrome/Brave phải tồn tại và thực thi được; nếu lỗi, cấu hình cũ giữ nguyên.
@@ -195,7 +195,7 @@ Không có "hồ sơ ứng tuyển may đo" (`cv_tailoring_drafts`) trong snapsh
 | Hiện tượng | Cách xử lý |
 |---|---|
 | `Playwright Firefox is not installed` | Chỉ gặp khi chạy từ mã nguồn/CLI với Firefox (mặc định): chạy `npx playwright install firefox`; bản desktop đóng gói đã kèm Firefox nên không cần bước này. Hoặc chuyển sang Google Chrome/Brave đã cài trong **Cài đặt → Trình duyệt** |
-| `cannot open display` / thiếu thư viện hệ thống | Cần desktop session (DISPLAY/Wayland) để mở trình duyệt hiển thị; trên Linux chỉ khi thiếu thư viện mới chạy `npx playwright install-deps` (hoặc `npx playwright install-deps firefox`) |
+| `cannot open display` / thiếu thư viện hệ thống | Cần desktop session (DISPLAY/Wayland) để mở trình duyệt hiển thị; khi chạy từ mã nguồn/CLI và thiếu thư viện mới chạy `npx playwright install-deps` (hoặc `npx playwright install-deps firefox`); người dùng bản desktop cài bản `.deb` (khai báo dependency) hoặc cài các gói hệ thống tương ứng (GTK/GBM/ALSA/NSS...) nếu dùng AppImage |
 | `Không tìm thấy Google Chrome` / `Không tìm thấy Brave` / `Không tìm thấy trình duyệt ...` | Trình duyệt đang chọn chưa được cài hoặc không tự phát hiện được: cài trình duyệt đó, hoặc nhập **Đường dẫn thực thi (tùy chọn)** trong **Cài đặt → Trình duyệt** rồi bấm **Lưu trình duyệt**. Với Firefox từ mã nguồn/CLI, chạy `npx playwright install firefox` |
 | `Đường dẫn thực thi ... không hợp lệ hoặc không thể thực thi` / `đường dẫn "..." không tồn tại hoặc không thể thực thi` | Đường dẫn Chrome/Brave đã nhập không phải file thực thi được (hoặc không tồn tại): kiểm tra lại đường dẫn (hỗ trợ `~`), sửa hoặc xoá trống để tự phát hiện trong **Cài đặt → Trình duyệt** |
 | `Không mở được ... (profile ..., executable ...)` (`BROWSER_LAUNCH_FAILED`) | Trình duyệt đã tìm thấy nhưng không khởi chạy được: kiểm tra trình duyệt còn hoạt động, đường dẫn đúng, đóng cửa sổ khác đang dùng cùng profile (`firefox-profile`/`chrome-profile`/`brave-profile`), rồi thử lại; `doctor` báo đường dẫn/profile đang dùng |

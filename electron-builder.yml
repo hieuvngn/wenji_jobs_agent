@@ -47,7 +47,7 @@ linux:
   category: Utility
   executableName: wenji-jobs
   syncDesktopName: true
-  maintainer: Wenji Jobs <noreply@wenji.local>
+  maintainer: Wenji Jobs <hieuvngn@users.noreply.github.com>
   artifactName: Wenji-Jobs-${version}-${arch}.${ext}
 deb:
   depends:

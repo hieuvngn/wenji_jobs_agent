@@ -26,7 +26,7 @@ Tài liệu chi tiết (trong `docs/` của repo này và trong gói tải xuố
 - Trình duyệt: mặc định là **Playwright Firefox** — chạy `npx playwright install firefox` khi chạy từ mã nguồn/CLI (bản desktop đóng gói đã kèm sẵn, không cần bước này). **Google Chrome** hoặc **Brave** dùng bản cài trên hệ thống và **không cần** `npx playwright install chromium`; nếu tool không tự phát hiện được, nhập đường dẫn thực thi trong **Cài đặt → Trình duyệt**. Chi tiết lựa chọn trình duyệt xem mục **5. Chọn trình duyệt**.
 - Tài khoản Google của bạn trên website Wenji jobs và địa chỉ website truy cập được từ máy (mặc định `http://localhost:3000`; xem `siteUrl` bên dưới). Website cần đã chạy migration `0022_job_agent_sync.sql`.
 - LLM API tương thích OpenAI/Anthropic cho tính năng điền form; người dùng tự chọn nhà cung cấp **OpenAI**, **Anthropic**, **Google Gemini** hoặc **Custom provider** (Base URL dạng OpenAI Compatible / Anthropic Compatible) và nhập key riêng trong giao diện Cài đặt (tool không dùng API/key của website). Chấm điểm phù hợp vẫn chạy deterministic nếu không có key.
-- Môi trường desktop để cửa sổ trình duyệt hiển thị (Linux cần `DISPLAY`/Wayland; nếu thiếu thư viện hệ thống mới chạy `npx playwright install-deps` — với Firefox có thể dùng `npx playwright install-deps firefox`).
+- Môi trường desktop để cửa sổ trình duyệt hiển thị (Linux cần `DISPLAY`/Wayland). Chỉ khi chạy từ mã nguồn/CLI và thiếu thư viện hệ thống mới chạy `npx playwright install-deps` (với Firefox có thể dùng `npx playwright install-deps firefox`); người dùng bản desktop Linux nên cài bản `.deb` (khai báo sẵn dependency) hoặc cài các gói hệ thống tương ứng (GTK/GBM/ALSA/NSS…) nếu dùng AppImage.
 
 ## 2. Cài đặt
 
@@ -214,7 +214,7 @@ npm run package:win     # Windows x64: NSIS (chạy trên Windows)
 ```
 
 - Artifact nằm trong `release/`: Linux `Wenji-Jobs-1.2.0-x86_64.AppImage`, `Wenji-Jobs-1.2.0-amd64.deb` và bản chạy trực tiếp `release/linux-unpacked/wenji-jobs`; Windows (build trên Windows/CI) `Wenji-Jobs-Setup-1.2.0-x64.exe`.
-- Cài đặt: Windows chạy file NSIS (chọn thư mục cài đặt, tạo lối tắt Desktop/Start Menu); Linux cài `sudo apt install ./release/Wenji-Jobs-1.2.0-amd64.deb` hoặc chạy AppImage sau `chmod +x`.
+- Cài đặt: Windows chạy file NSIS (chọn thư mục cài đặt, tạo lối tắt Desktop/Start Menu). Trên Linux, **`.deb` là cách cài khuyến nghị** cho Ubuntu/Debian (apt tự cài dependency và tích hợp sandbox/desktop entry): `sudo apt install ./release/Wenji-Jobs-1.2.0-amd64.deb`. AppImage cần FUSE: cài `libfuse2` (Ubuntu < 24.04) hoặc `libfuse2t64`/gói tương ứng, hoặc chạy `./Wenji-Jobs-1.2.0-x86_64.AppImage --appimage-extract-and-run` nếu không có FUSE. Trên Ubuntu 23.10+/24.04, nếu AppImage báo lỗi SUID sandbox/AppArmor (unprivileged user namespaces), hãy dùng bản `.deb`, hoặc workaround bằng `--no-sandbox` (không khuyến nghị — giảm bảo mật) hoặc `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 - Dữ liệu vẫn ở `~/.personal-job-agent` (Windows: `%USERPROFILE%\.personal-job-agent`), dùng chung với CLI/UI chạy từ mã nguồn. Đăng nhập Google mở **trình duyệt hệ thống** (không nhúng trang đăng nhập Google trong app).
 - **Chưa ký số**: Windows SmartScreen có thể cảnh báo khi chạy installer; chưa có auto-update; chưa hỗ trợ macOS.
 - Kích thước artifact lớn (khoảng vài trăm MB) do bundle Electron, Playwright Firefox và Chromium headless shell.
@@ -311,7 +311,7 @@ Tool không ghi mật khẩu/cookie/token vào log, không click/solve CAPTCHA, 
 - **Token 90 ngày, không refresh**: hết hạn/bị thu hồi thì phải đăng nhập lại; đăng xuất xoá cache nên cần đồng bộ lại.
 - **Chỉ hỗ trợ redirect loopback**: không đăng nhập từ thiết bị từ xa; cần website truy cập được từ máy lần đầu để đăng nhập/đồng bộ.
 - **Không đọc PostgreSQL**: không còn `DATABASE_URL`/`JOB_AGENT_OWNER_EMAIL`/`JOB_AGENT_OWNER_ID`; nếu chưa đồng bộ, các lệnh cần dữ liệu sẽ yêu cầu đăng nhập/đồng bộ trước.
-- **Chọn trình duyệt**: chỉ hỗ trợ Playwright Firefox (mặc định) và Google Chrome/Brave cài trên hệ thống; không kèm Chromium bundle, không hỗ trợ Edge/Opera/Safari, không tự fallback sang trình duyệt khác khi trình duyệt đã chọn thiếu/hỏng. Mỗi trình duyệt có profile và trạng thái đăng nhập riêng nên khi đổi trình duyệt phải đăng nhập lại thủ công từng nền tảng.
+- **Chọn trình duyệt**: chỉ hỗ trợ Playwright Firefox (mặc định) và Google Chrome/Brave cài trên hệ thống; không kèm Chromium bản đầy đủ (bản desktop chỉ kèm Chromium headless shell để render CV/PDF), không hỗ trợ Edge/Opera/Safari, không tự fallback sang trình duyệt khác khi trình duyệt đã chọn thiếu/hỏng. Mỗi trình duyệt có profile và trạng thái đăng nhập riêng nên khi đổi trình duyệt phải đăng nhập lại thủ công từng nền tảng.
 - Các giới hạn khác về nền tảng tuyển dụng, CAPTCHA/MFA, chất lượng LLM và giao diện xem `docs/06-changes-and-limitations.md`.
 
 ## 11. Phát triển & kiểm thử

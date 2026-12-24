@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Standalone Personal AI Job Application Tool — syncs website data via Google login and drives Firefox (Playwright) for assisted/auto form filling.",
-  "homepage": "https://wenji.local",
+  "homepage": "https://github.com/hieuvngn/wenji_jobs_agent",
   "desktopName": "wenji-jobs.desktop",
   "main": "dist/electron/main.js",
   "bin": {
