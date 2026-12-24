@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { AgentError } from "../errors";
+import { packageRoot } from "../config";
 
 export type AtsPlugin = {
   name: string;
@@ -10,8 +11,6 @@ export type AtsPlugin = {
   guidance: string;
   file: string;
 };
-
-const PLUGIN_DIR = path.resolve(import.meta.dirname, "../plugins/ats");
 
 function parseFrontmatter(block: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -68,13 +67,14 @@ let cached: AtsPlugin[] | null = null;
 
 export function loadAtsPlugins(force = false): AtsPlugin[] {
   if (cached && !force) return cached;
+  const dir = path.join(packageRoot(), "plugins", "ats");
   let entries: string[];
   try {
-    entries = fs.readdirSync(PLUGIN_DIR).filter((name) => name.endsWith(".md"));
+    entries = fs.readdirSync(dir).filter((name) => name.endsWith(".md"));
   } catch (error) {
-    throw new AgentError("PLUGIN_ERROR", `Cannot read ATS plugin directory ${PLUGIN_DIR}: ${(error as Error).message}`);
+    throw new AgentError("PLUGIN_ERROR", `Cannot read ATS plugin directory ${dir}: ${(error as Error).message}`);
   }
-  cached = entries.sort().map((file) => parseAtsPlugin(file, fs.readFileSync(path.join(PLUGIN_DIR, file), "utf8")));
+  cached = entries.sort().map((file) => parseAtsPlugin(file, fs.readFileSync(path.join(dir, file), "utf8")));
   return cached;
 }
 

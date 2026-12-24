@@ -145,13 +145,22 @@ export function parseEnvFile(filePath: string): Record<string, string> {
   return out;
 }
 
+export function isPackagedRuntime(): boolean {
+  return process.env.JOB_AGENT_PACKAGED?.trim() === "1";
+}
+
 export function packageRoot(): string {
-  // src/config.ts -> job-agent
+  const override = process.env.JOB_AGENT_APP_ROOT?.trim();
+  if (override) return path.resolve(override);
+  // src/config.ts (dev) hoặc dist/cli.js (bundle) -> thư mục job-agent
   return path.resolve(import.meta.dirname, "..");
 }
 
 export function repoRoot(): string {
-  // job-agent/src -> repository root
+  const override = process.env.JOB_AGENT_APP_ROOT?.trim();
+  if (override) {
+    return isPackagedRuntime() ? path.resolve(override) : path.dirname(path.resolve(override));
+  }
   return path.resolve(import.meta.dirname, "../..");
 }
 
@@ -259,7 +268,7 @@ export function loadConfig(overrides: ConfigOverrides = {}): RuntimeConfig {
   const env: NodeJS.ProcessEnv = overrides.env ?? process.env;
   const fileEnv: Record<string, string> = {};
 
-  if (!overrides.skipEnvFile) {
+  if (!overrides.skipEnvFile && !isPackagedRuntime()) {
     // job-agent/.env wins over repository .env for keys not already present.
     const envFiles = overrides.envFiles ?? [path.join(pkgRoot, ".env"), path.join(root, ".env")];
     for (const file of envFiles) {
