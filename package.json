@@ -12,6 +12,7 @@
   },
   "scripts": {
     "cli": "tsx --tsconfig tsconfig.json src/cli.ts",
+    "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts",
     "ui": "tsx --tsconfig tsconfig.json src/cli.ts ui",
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
+    "esbuild": "^0.28.2",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "vitest": "^4.0.15"
