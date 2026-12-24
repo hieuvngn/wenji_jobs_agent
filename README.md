@@ -34,6 +34,7 @@ Từ repo tool (clone riêng), chạy tại thư mục gốc repo; từ gói t�
 
 ```bash
 npm install
+npm run build                    # cần trước khi gọi ./bin/job-agent.mjs (dùng dist/cli.js)
 npx playwright install firefox   # chỉ cần cho Firefox (mặc định); Chrome/Brave dùng bản cài hệ thống
 ```
 
@@ -44,7 +45,7 @@ npm run cli -- --help
 npm run cli -- doctor
 ```
 
-Hoặc sau khi `npm link` (hoặc gọi `./bin/job-agent.mjs`):
+Hoặc sau khi `npm link` (hoặc gọi `./bin/job-agent.mjs`, sau khi đã chạy `npm run build`):
 
 ```bash
 ./bin/job-agent.mjs doctor
@@ -201,7 +202,7 @@ LLM API key nhập trong giao diện được lưu trong SecretStore dưới tê
 
 ## Đóng gói app desktop (Windows & Linux)
 
-Ngoài cách chạy từ mã nguồn, tool có thể đóng gói thành **ứng dụng desktop Electron** (cửa sổ riêng, không cần trình duyệt ngoài để mở giao diện). Bản đóng gói đi kèm sẵn **Playwright Firefox** và **Playwright Chromium headless shell** (Chromium headless shell dùng cho render CV/PDF nội bộ), nên máy đích **không cần Node.js hay Playwright**.
+Ngoài cách chạy từ mã nguồn, tool có thể đóng gói thành **ứng dụng desktop Electron** (cửa sổ riêng, không cần trình duyệt ngoài để mở giao diện). Bản đóng gói đi kèm sẵn **Playwright Firefox** và **Playwright Chromium headless shell** (Chromium headless shell dùng cho render CV/PDF nội bộ), nên máy đích **không cần Node.js, npm, tsx hay Playwright**.
 
 Yêu cầu build (máy phát triển): Node.js >= 22.13, npm.
 
@@ -218,7 +219,7 @@ npm run package:win     # Windows x64: NSIS (chạy trên Windows)
 - **Chưa ký số**: Windows SmartScreen có thể cảnh báo khi chạy installer; chưa có auto-update; chưa hỗ trợ macOS.
 - Kích thước artifact lớn (khoảng vài trăm MB) do bundle Electron, Playwright Firefox và Chromium headless shell.
 - `prepare:browsers` tải Firefox + Chromium headless shell vào `build/browsers` trước khi đóng gói; `smoke:browsers` kiểm tra hai bản này với `PLAYWRIGHT_BROWSERS_PATH="$PWD/build/browsers"`.
-- CLI trong bản đóng gói: `./bin/job-agent.mjs` yêu cầu chạy `npm run build` trước (dùng `dist/cli.js`); `npm run cli -- ...` vẫn chạy trực tiếp qua `tsx` trong môi trường dev.
+- CLI từ mã nguồn (không kèm trong installer): `./bin/job-agent.mjs` yêu cầu chạy `npm run build` trước (dùng `dist/cli.js`); `npm run cli -- ...` vẫn chạy trực tiếp qua `tsx` trong môi trường dev.
 - `THIRD_PARTY_NOTICES.md` được copy vào app resources bởi `electron-builder.yml`.
 
 ## 7. Luồng sử dụng CLI (tuỳ chọn cho người dùng nâng cao)
