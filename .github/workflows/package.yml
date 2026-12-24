@@ -1,0 +1,55 @@
+name: Package desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/build/browsers
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install-deps firefox chromium
+      - run: sudo apt-get install -y xvfb fakeroot
+      - run: npm run prepare:browsers
+      - run: npm run smoke:browsers
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package:linux
+      - run: xvfb-run -a node scripts/smoke-electron.mjs --app release/linux-unpacked/wenji-jobs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: |
+            release/*.AppImage
+            release/*.deb
+  windows:
+    runs-on: windows-latest
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/build/browsers
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run prepare:browsers
+      - run: npm run smoke:browsers
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package:win
+      - run: node scripts/smoke-electron.mjs --app "release/win-unpacked/Wenji Jobs.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifact
+          path: release/*.exe

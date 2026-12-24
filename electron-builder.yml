@@ -1,0 +1,70 @@
+appId: com.wenjijobs.desktop
+productName: Wenji Jobs
+copyright: Copyright © 2026 Wenji Jobs
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - package.json
+asar: true
+asarUnpack:
+  - dist/server.js
+  - node_modules/playwright/**
+  - node_modules/playwright-core/**
+extraResources:
+  - from: web
+    to: web
+  - from: plugins
+    to: plugins
+  - from: build/browsers
+    to: browsers
+  - from: THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: Wenji-Jobs-Setup-${version}-x64.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Wenji Jobs
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  icon: build/icons
+  category: Utility
+  executableName: wenji-jobs
+  maintainer: Wenji Jobs <noreply@wenji.local>
+  artifactName: Wenji-Jobs-${version}-${arch}.${ext}
+deb:
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libgbm1
+    - libasound2
+    - libxkbcommon0
+    - libxcomposite1
+    - libxdamage1
+    - libxrandr2
+    - libxfixes3
+    - libcups2
+    - libdrm2
+    - libatk-bridge2.0-0
