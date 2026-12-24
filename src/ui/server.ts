@@ -1583,7 +1583,7 @@ export class UiApp implements UiHost {
         codeChallenge: pkce.codeChallenge,
         clientName: "job-agent-ui",
       });
-      void this.externalOpener(authorizeUrl);
+      void Promise.resolve(this.externalOpener(authorizeUrl)).catch(() => undefined);
       sendJson(res, 200, { authorizeUrl });
       return;
     }
@@ -1789,7 +1789,9 @@ export async function startUiServer(options: UiServerOptions = {}): Promise<Star
   const port = await listenOnAvailablePort(server, requestedPort, host);
   app.port = port;
   const url = `http://127.0.0.1:${port}/?token=${app.token}`;
-  if (options.openBrowser) void (options.externalOpener ?? openExternalUrl)(url);
+  if (options.openBrowser) {
+    void Promise.resolve((options.externalOpener ?? openExternalUrl)(url)).catch(() => undefined);
+  }
   let closed = false;
   return {
     app,
