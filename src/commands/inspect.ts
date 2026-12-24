@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { firefox } from "playwright";
-import { hasLlmConfig } from "../config";
+import { hasLlmConfig, isPackagedRuntime } from "../config";
 import { ConfigError, NotFoundError } from "../errors";
 import { loadAtsPlugins } from "../adapters/ats";
 import { adapterForJob, listAdapters } from "../adapters/registry";
@@ -115,7 +115,9 @@ export async function doctorCommand(ctx: CliContext, options: DoctorOptions = {}
     checks.push({
       name: "firefox",
       status: "fail",
-      detail: 'Playwright Firefox is not installed. Run "npx playwright install firefox" in job-agent/.',
+      detail: isPackagedRuntime()
+        ? "Trình duyệt Firefox đi kèm ứng dụng bị thiếu. Hãy cài đặt lại Wenji Jobs."
+        : 'Playwright Firefox is not installed. Run "npx playwright install firefox" in job-agent/.',
     });
   }
 

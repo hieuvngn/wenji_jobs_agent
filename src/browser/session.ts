@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium, firefox, type BrowserContext, type Page } from "playwright";
+import { isPackagedRuntime } from "../config";
 import { AgentError } from "../errors";
 import type { BrowserEngine } from "../types";
 import { cookieDomainMatches } from "./login-status";
@@ -78,7 +79,9 @@ export class BrowserSession {
     if (!resolution.path) {
       const hint =
         options.engine === "firefox"
-          ? 'Chạy "npx playwright install firefox" trong job-agent/.'
+          ? isPackagedRuntime()
+            ? "Trình duyệt Firefox đi kèm ứng dụng bị thiếu. Hãy cài đặt lại Wenji Jobs."
+            : 'Chạy "npx playwright install firefox" trong job-agent/.'
           : `Cài ${label} hoặc nhập đường dẫn thực thi trong Cài đặt → Trình duyệt.`;
       throw new AgentError("BROWSER_NOT_FOUND", `Không tìm thấy trình duyệt ${label}. ${hint}`);
     }

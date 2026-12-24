@@ -21,7 +21,7 @@ import {
   type BrowserLoginStatusMap,
 } from "../browser/login-status";
 import { createCliContext, requireGateway, type CliContext } from "../commands/common";
-import { packageRoot, type ConfigOverrides } from "../config";
+import { isPackagedRuntime, packageRoot, type ConfigOverrides } from "../config";
 import { runApplications, type ApplicationRunDeps, type ApplicationRunEvent } from "../engine/application-runner";
 import { AgentError, CancelledError, ConfigError, MissingCvError, NotFoundError, RateLimitError } from "../errors";
 import { deleteSyncCache } from "../integration/sync-store";
@@ -76,6 +76,7 @@ export type UiServerOptions = {
   port?: number;
   host?: string;
   openBrowser?: boolean;
+  externalOpener?: (url: string) => void | Promise<void>;
   configOverrides?: ConfigOverrides;
   contextFactory?: (overrides: ConfigOverrides) => CliContext;
   token?: string;
@@ -702,6 +703,7 @@ export class UiApp implements UiHost {
   private manualLoginTimer: NodeJS.Timeout | null = null;
   private readonly webDir: string;
   private readonly contextFactory?: UiServerOptions["contextFactory"];
+  private readonly externalOpener: (url: string) => void | Promise<void>;
   private readonly launchBrowser: (options: BrowserOpenOptions) => Promise<BrowserSession>;
   private readonly resolveBrowser: (
     engine: BrowserEngine,
@@ -715,6 +717,7 @@ export class UiApp implements UiHost {
     this.overrides = options.configOverrides ?? {};
     this.runnerDeps = options.runnerDeps;
     this.contextFactory = options.contextFactory;
+    this.externalOpener = options.externalOpener ?? ((url) => openExternalUrl(url));
     this.launchBrowser = options.launchBrowser ?? ((launchOptions) => BrowserSession.open(launchOptions));
     this.resolveBrowser = options.resolveBrowser ?? resolveBrowserBinary;
     this.ctx = this.createContext();
@@ -1096,7 +1099,9 @@ export class UiApp implements UiHost {
       const firefoxResolution = this.resolveBrowser("firefox");
       if (!firefoxResolution.path) {
         throw new ConfigError(
-          'Playwright Firefox chưa được cài. Chạy "npx playwright install firefox" trong job-agent/.',
+          isPackagedRuntime()
+            ? "Trình duyệt Firefox đi kèm ứng dụng bị thiếu. Hãy cài đặt lại Wenji Jobs."
+            : 'Playwright Firefox chưa được cài. Chạy "npx playwright install firefox" trong job-agent/.',
         );
       }
       return;
@@ -1578,7 +1583,7 @@ export class UiApp implements UiHost {
         codeChallenge: pkce.codeChallenge,
         clientName: "job-agent-ui",
       });
-      void openExternalUrl(authorizeUrl);
+      void this.externalOpener(authorizeUrl);
       sendJson(res, 200, { authorizeUrl });
       return;
     }
@@ -1784,7 +1789,7 @@ export async function startUiServer(options: UiServerOptions = {}): Promise<Star
   const port = await listenOnAvailablePort(server, requestedPort, host);
   app.port = port;
   const url = `http://127.0.0.1:${port}/?token=${app.token}`;
-  if (options.openBrowser) void openExternalUrl(url);
+  if (options.openBrowser) void (options.externalOpener ?? openExternalUrl)(url);
   let closed = false;
   return {
     app,
