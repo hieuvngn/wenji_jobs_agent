@@ -9,7 +9,7 @@ import { prepareCvAttachment } from "../integration/cv";
 import { checkSiteReachable, getAccountStatus } from "../integration/website-sync";
 import { evaluateDeterministic } from "../matching/engine";
 import { browserLabel } from "../browser/session";
-import { resolveBrowserBinary } from "../browser/resolver";
+import { hasBundledHeadlessShell, resolveBrowserBinary } from "../browser/resolver";
 import { BROWSER_ENGINES, type CandidateProfile } from "../types";
 import {
   formatTable,
@@ -118,6 +118,17 @@ export async function doctorCommand(ctx: CliContext, options: DoctorOptions = {}
       detail: isPackagedRuntime()
         ? "Trình duyệt Firefox đi kèm ứng dụng bị thiếu. Hãy cài đặt lại Wenji Jobs."
         : 'Playwright Firefox is not installed. Run "npx playwright install firefox" in job-agent/.',
+    });
+  }
+
+  if (isPackagedRuntime()) {
+    const hasHeadlessShell = hasBundledHeadlessShell();
+    checks.push({
+      name: "cv-pdf",
+      status: hasHeadlessShell ? "ok" : "fail",
+      detail: hasHeadlessShell
+        ? `Chromium headless shell at ${process.env.PLAYWRIGHT_BROWSERS_PATH}`
+        : "Chromium headless shell đi kèm ứng dụng bị thiếu. Hãy cài đặt lại Wenji Jobs.",
     });
   }
 

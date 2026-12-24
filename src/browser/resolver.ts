@@ -102,6 +102,16 @@ function braveCandidates(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home
   ];
 }
 
+export function hasBundledHeadlessShell(env: NodeJS.ProcessEnv = process.env): boolean {
+  const root = env.PLAYWRIGHT_BROWSERS_PATH?.trim();
+  if (!root) return false;
+  try {
+    return fs.readdirSync(root).some((name) => name.startsWith("chromium_headless_shell-"));
+  } catch {
+    return false;
+  }
+}
+
 export function resolveBrowserBinary(
   engine: BrowserEngine,
   options: ResolveBrowserBinaryOptions = {},

@@ -18,7 +18,9 @@
     "test": "vitest run --config vitest.config.ts",
     "ui": "tsx --tsconfig tsconfig.json src/cli.ts ui",
     "install-desktop": "node bin/install-desktop.mjs",
-    "smoke:electron": "node scripts/smoke-electron.mjs"
+    "smoke:electron": "node scripts/smoke-electron.mjs",
+    "prepare:browsers": "node scripts/prepare-browsers.mjs",
+    "smoke:browsers": "node scripts/smoke-browsers.mjs"
   },
   "dependencies": {
     "playwright": "1.65.2",
