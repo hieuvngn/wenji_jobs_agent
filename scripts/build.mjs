@@ -30,3 +30,9 @@ await build({
   entryPoints: [path.join(root, "src", "ui", "server.ts")],
   outfile: path.join(root, "dist", "server.js"),
 });
+
+await build({
+  ...common,
+  entryPoints: [path.join(root, "electron", "main.ts")],
+  outfile: path.join(root, "dist", "electron", "main.js"),
+});

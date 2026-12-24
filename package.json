@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Standalone Personal AI Job Application Tool — syncs website data via Google login and drives Firefox (Playwright) for assisted/auto form filling.",
+  "main": "dist/electron/main.js",
   "bin": {
     "job-agent": "./bin/job-agent.mjs"
   },
@@ -16,7 +17,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts",
     "ui": "tsx --tsconfig tsconfig.json src/cli.ts ui",
-    "install-desktop": "node bin/install-desktop.mjs"
+    "install-desktop": "node bin/install-desktop.mjs",
+    "smoke:electron": "node scripts/smoke-electron.mjs"
   },
   "dependencies": {
     "playwright": "1.65.2",
@@ -24,6 +26,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
+    "electron": "45.8.2",
     "esbuild": "^0.28.2",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
