@@ -46,6 +46,7 @@ linux:
   icon: build/icons
   category: Utility
   executableName: wenji-jobs
+  syncDesktopName: true
   maintainer: Wenji Jobs <noreply@wenji.local>
   artifactName: Wenji-Jobs-${version}-${arch}.${ext}
 deb:
