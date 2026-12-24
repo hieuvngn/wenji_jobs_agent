@@ -11,7 +11,7 @@ Adapted parts:
 
 - The form-filling tool loop, `finish_form` contract, blocked/missing classification, loop watch (idle/repetition) and dry-run/proof concepts from `src/aihawk/apply.py` (rewritten in TypeScript for direct Playwright Firefox control).
 - System/verification prompt rules from `src/aihawk/apply.py` (rewritten; CAPTCHA clicking, account creation and mailbox reading intentionally removed).
-- ATS plugin Markdown instructions in `job-agent/src/plugins/ats/*.md` adapted from `src/aihawk/plugins/*.md` (modified: tool names mapped to this tool's browser tools, CAPTCHA ticking/account creation/mailbox instructions removed).
+- ATS plugin Markdown instructions in `plugins/ats/*.md` adapted from `src/aihawk/plugins/*.md` (modified: tool names mapped to this tool's browser tools, CAPTCHA ticking/account creation/mailbox instructions removed).
 - Encrypted local secret storage pattern inspired by `src/aihawk/secret.py` (reimplemented with Node AES-256-GCM).
 
 Not copied or used: the Hugging Face job dataset/pipeline, DuckDB library, Python TUI, telemetry, proxy sponsorships, Gmail/Outlook mailbox automation.
@@ -28,6 +28,17 @@ The local web UI (`job-agent/web/fonts/`, subsetted `.woff2` files) bundles font
 ## Shared resume/matching modules
 
 `src/website/` vendors resume and matching modules shared with the Wenji jobs web app so this repository is self-contained. Resume schema, templates and HTML rendering are adapted from Reactive Resume (MIT, Copyright (c) 2026 Amruth Pillai); skill lexicon, matching and taxonomy modules are original project code. Original file headers are preserved.
+
+## Desktop packaging
+
+The packaged desktop application bundles the following components:
+
+- **Electron** — Copyright (c) Electron contributors, Copyright (c) 2013-2020 GitHub Inc. License: MIT (https://github.com/electron/electron). Electron distributes Chromium and its own notices via `LICENSE.electron.txt` and `LICENSES.chromium.html` beside the executable.
+- **electron-builder** — Copyright (c) 2015 Loopline Systems. License: MIT (https://github.com/electron-userland/electron-builder).
+- **Playwright** — Copyright (c) Microsoft Corporation. License: Apache-2.0 (https://github.com/microsoft/playwright).
+- **Playwright Firefox build** (`firefox-1572`) and **Playwright Chromium headless shell** (`chromium_headless_shell-1255`) — downloaded by `scripts/prepare-browsers.mjs` and bundled under `resources/browsers` in the app. Each browser build includes its own license/NOTICE files; keep and redistribute those files when distributing the packaged app.
+
+`THIRD_PARTY_NOTICES.md` (this file) is copied into the app's Electron resources directory (`resources/THIRD_PARTY_NOTICES.md`) by `electron-builder.yml` (`extraResources`), together with `web/` and `plugins/`.
 
 ## AIHawk MIT License
 

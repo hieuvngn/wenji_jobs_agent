@@ -23,7 +23,7 @@ Tài liệu chi tiết (trong `docs/` của repo này và trong gói tải xuố
 
 - Node.js >= 22.13 (đã test trên Node 24).
 - `npm` (hoặc pnpm/yarn tương đương).
-- Trình duyệt: mặc định là **Playwright Firefox** — chạy `npx playwright install firefox` (browser script riêng của Playwright, không dùng `/usr/bin/firefox`). **Google Chrome** hoặc **Brave** dùng bản cài trên hệ thống và **không cần** `npx playwright install chromium`; nếu tool không tự phát hiện được, nhập đường dẫn thực thi trong **Cài đặt → Trình duyệt**. Chi tiết lựa chọn trình duyệt xem mục **5. Chọn trình duyệt**.
+- Trình duyệt: mặc định là **Playwright Firefox** — chạy `npx playwright install firefox` khi chạy từ mã nguồn/CLI (bản desktop đóng gói đã kèm sẵn, không cần bước này). **Google Chrome** hoặc **Brave** dùng bản cài trên hệ thống và **không cần** `npx playwright install chromium`; nếu tool không tự phát hiện được, nhập đường dẫn thực thi trong **Cài đặt → Trình duyệt**. Chi tiết lựa chọn trình duyệt xem mục **5. Chọn trình duyệt**.
 - Tài khoản Google của bạn trên website Wenji jobs và địa chỉ website truy cập được từ máy (mặc định `http://localhost:3000`; xem `siteUrl` bên dưới). Website cần đã chạy migration `0022_job_agent_sync.sql`.
 - LLM API tương thích OpenAI/Anthropic cho tính năng điền form; người dùng tự chọn nhà cung cấp **OpenAI**, **Anthropic**, **Google Gemini** hoặc **Custom provider** (Base URL dạng OpenAI Compatible / Anthropic Compatible) và nhập key riêng trong giao diện Cài đặt (tool không dùng API/key của website). Chấm điểm phù hợp vẫn chạy deterministic nếu không có key.
 - Môi trường desktop để cửa sổ trình duyệt hiển thị (Linux cần `DISPLAY`/Wayland; nếu thiếu thư viện hệ thống mới chạy `npx playwright install-deps` — với Firefox có thể dùng `npx playwright install-deps firefox`).
@@ -126,7 +126,7 @@ Schema `config.json` là strict với khoá lạ, nhưng khi đọc file tool t�
 
 ## 5. Chọn trình duyệt
 
-Tool dùng **một trình duyệt chung** cho đăng nhập thủ công, ứng tuyển, đăng xuất và CLI: **Firefox** (mặc định, qua Playwright), **Google Chrome** hoặc **Brave** (dùng bản cài trên hệ thống). Không có Chromium bundle đi kèm và **không tự fallback** sang trình duyệt khác: nếu trình duyệt đã chọn thiếu hoặc đường dẫn không hợp lệ, tool báo lỗi kèm hướng dẫn.
+Tool dùng **một trình duyệt chung** cho đăng nhập thủ công, ứng tuyển, đăng xuất và CLI: **Firefox** (mặc định, qua Playwright), **Google Chrome** hoặc **Brave** (dùng bản cài trên hệ thống). Không có Chromium bản đầy đủ đi kèm (bản đóng gói desktop chỉ kèm Chromium headless shell để render CV/PDF) và **không tự fallback** sang trình duyệt khác: nếu trình duyệt đã chọn thiếu hoặc đường dẫn không hợp lệ, tool báo lỗi kèm hướng dẫn.
 
 **Cấu hình** (ưu tiên `JOB_AGENT_*` > `config.json` > mặc định):
 
@@ -198,6 +198,28 @@ Giao diện gồm:
 - **LLM API key & nhà cung cấp**: chọn nhà cung cấp **OpenAI**, **Anthropic**, **Google Gemini** hoặc **Custom provider**; với Custom provider nhập Base URL và chọn định dạng **OpenAI Compatible** hoặc **Anthropic Compatible**; đổi baseUrl/model/timeout; **LLM API key lưu mã hoá AES-256-GCM**.
 
 LLM API key nhập trong giao diện được lưu trong SecretStore dưới tên `llm_api_key` và là nguồn key mặc định của tool (không lấy từ `.env` hay biến `LLM_*` của website; vẫn thấp hơn `JOB_AGENT_LLM_API_KEY` / `config.json`). Request LLM được gửi tới nhà cung cấp/Base URL đã chọn bằng giao thức tương ứng (OpenAI-compatible cho OpenAI/Google Gemini, Anthropic Messages API cho Anthropic/Anthropic Compatible). Không có key: vẫn xem việc, chọn/bỏ qua, xếp hạng kỹ năng; `apply` sẽ báo lỗi cấu hình trước khi mở trình duyệt.
+
+## Đóng gói app desktop (Windows & Linux)
+
+Ngoài cách chạy từ mã nguồn, tool có thể đóng gói thành **ứng dụng desktop Electron** (cửa sổ riêng, không cần trình duyệt ngoài để mở giao diện). Bản đóng gói đi kèm sẵn **Playwright Firefox** và **Playwright Chromium headless shell** (Chromium headless shell dùng cho render CV/PDF nội bộ), nên máy đích **không cần Node.js hay Playwright**.
+
+Yêu cầu build (máy phát triển): Node.js >= 22.13, npm.
+
+```bash
+npm install
+npm run build
+npm run package:linux   # Linux x64: AppImage + .deb
+npm run package:win     # Windows x64: NSIS (chạy trên Windows)
+```
+
+- Artifact nằm trong `release/`: Linux `Wenji-Jobs-1.2.0-x86_64.AppImage`, `Wenji-Jobs-1.2.0-amd64.deb` và bản chạy trực tiếp `release/linux-unpacked/wenji-jobs`; Windows (build trên Windows/CI) `Wenji-Jobs-Setup-1.2.0-x64.exe`.
+- Cài đặt: Windows chạy file NSIS (chọn thư mục cài đặt, tạo lối tắt Desktop/Start Menu); Linux cài `sudo apt install ./release/Wenji-Jobs-1.2.0-amd64.deb` hoặc chạy AppImage sau `chmod +x`.
+- Dữ liệu vẫn ở `~/.personal-job-agent` (Windows: `%USERPROFILE%\.personal-job-agent`), dùng chung với CLI/UI chạy từ mã nguồn. Đăng nhập Google mở **trình duyệt hệ thống** (không nhúng trang đăng nhập Google trong app).
+- **Chưa ký số**: Windows SmartScreen có thể cảnh báo khi chạy installer; chưa có auto-update; chưa hỗ trợ macOS.
+- Kích thước artifact lớn (khoảng vài trăm MB) do bundle Electron, Playwright Firefox và Chromium headless shell.
+- `prepare:browsers` tải Firefox + Chromium headless shell vào `build/browsers` trước khi đóng gói; `smoke:browsers` kiểm tra hai bản này với `PLAYWRIGHT_BROWSERS_PATH="$PWD/build/browsers"`.
+- CLI trong bản đóng gói: `./bin/job-agent.mjs` yêu cầu chạy `npm run build` trước (dùng `dist/cli.js`); `npm run cli -- ...` vẫn chạy trực tiếp qua `tsx` trong môi trường dev.
+- `THIRD_PARTY_NOTICES.md` được copy vào app resources bởi `electron-builder.yml`.
 
 ## 7. Luồng sử dụng CLI (tuỳ chọn cho người dùng nâng cao)
 
