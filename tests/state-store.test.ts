@@ -124,7 +124,7 @@ describe("state store", () => {
 
   it("enforces hourly and daily submission rate limits", () => {
     const store = new StateStore(path.join(makeTempDir(), "state.json"));
-    const base = new Date("2026-12-18T00:00:00Z");
+    const base = new Date(Date.now() - 2 * 60 * 60 * 1000);
     const job = makeJob();
     store.selectJobs([selectInput(job)]);
     for (let index = 0; index < 5; index += 1) {
