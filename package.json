@@ -23,8 +23,8 @@
     "smoke:electron": "node scripts/smoke-electron.mjs",
     "prepare:browsers": "node scripts/prepare-browsers.mjs",
     "smoke:browsers": "node scripts/smoke-browsers.mjs",
-    "package:win": "npm run build && npm run prepare:browsers && electron-builder --win --x64",
-    "package:linux": "npm run build && npm run prepare:browsers && electron-builder --linux --x64"
+    "package:win": "npm run build && npm run prepare:browsers && electron-builder --win --x64 --publish never",
+    "package:linux": "npm run build && npm run prepare:browsers && electron-builder --linux --x64 --publish never"
   },
   "dependencies": {
     "playwright": "1.65.2",
