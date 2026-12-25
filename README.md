@@ -18,6 +18,7 @@ Tài liệu chi tiết (trong `docs/` của repo này và trong gói tải xuố
 - `docs/04-setup-and-firefox-guide.md` — cài đặt, đăng nhập Google/website, cấu hình trình duyệt/tài khoản.
 - `docs/05-test-report.md` — kết quả kiểm thử thực tế.
 - `docs/06-changes-and-limitations.md` — file thay đổi, giới hạn, việc chưa kiểm chứng.
+- `docs/07-windows-build-guide.md` — hướng dẫn build bộ cài desktop Windows x64 trên máy Windows (PowerShell, kiểm tra, xử lý lỗi).
 
 ## 1. Yêu cầu
 
@@ -213,6 +214,7 @@ npm run package:linux   # Linux x64: AppImage + .deb
 npm run package:win     # Windows x64: NSIS (chạy trên Windows)
 ```
 
+- Hướng dẫn chi tiết build trên máy Windows (PowerShell, kiểm tra, xử lý lỗi): `docs/07-windows-build-guide.md`.
 - Artifact nằm trong `release/`: Linux `Wenji-Jobs-1.2.0-x86_64.AppImage`, `Wenji-Jobs-1.2.0-amd64.deb` và bản chạy trực tiếp `release/linux-unpacked/wenji-jobs`; Windows (build trên Windows/CI) `Wenji-Jobs-Setup-1.2.0-x64.exe`.
 - Cài đặt: Windows chạy file NSIS (chọn thư mục cài đặt, tạo lối tắt Desktop/Start Menu). Trên Linux, **`.deb` là cách cài khuyến nghị** cho Ubuntu/Debian (apt tự cài dependency và tích hợp sandbox/desktop entry): `sudo apt install ./release/Wenji-Jobs-1.2.0-amd64.deb`. AppImage cần FUSE: cài `libfuse2` (Ubuntu < 24.04) hoặc `libfuse2t64`/gói tương ứng, hoặc chạy `./Wenji-Jobs-1.2.0-x86_64.AppImage --appimage-extract-and-run` nếu không có FUSE. Trên Ubuntu 23.10+/24.04, nếu AppImage báo lỗi SUID sandbox/AppArmor (unprivileged user namespaces), hãy dùng bản `.deb`, hoặc workaround bằng `--no-sandbox` (không khuyến nghị — giảm bảo mật) hoặc `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 - Dữ liệu vẫn ở `~/.personal-job-agent` (Windows: `%USERPROFILE%\.personal-job-agent`), dùng chung với CLI/UI chạy từ mã nguồn. Đăng nhập Google mở **trình duyệt hệ thống** (không nhúng trang đăng nhập Google trong app).
