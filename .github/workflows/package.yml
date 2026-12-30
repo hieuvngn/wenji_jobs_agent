@@ -1,10 +1,10 @@
 name: Package desktop app
 
+# Workflow build thủ công (Actions → Run workflow): đóng gói Linux + Windows và
+# upload artifact, KHÔNG tạo GitHub Release. Phát hành Windows theo tag v* do
+# workflow release.yml đảm nhiệm (build + publish Release).
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "v*"
 
 jobs:
   linux:

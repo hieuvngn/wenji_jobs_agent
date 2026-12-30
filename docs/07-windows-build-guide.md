@@ -178,7 +178,36 @@ npm run package:win
 - Chỉ xoá `%LOCALAPPDATA%\electron-builder\Cache\` khi cache bị hỏng; xoá cache sẽ phải tải lại Electron/NSIS từ Internet.
 - Các thư mục sinh ra khi build đã nằm trong `.gitignore` (`dist/`, `release/`, `build/browsers/`, `node_modules/`), không commit chúng vào repo.
 
-## 10. Build bằng GitHub Actions (không cần máy Windows)
+## 10. Build và phát hành bằng GitHub Actions
+
+Repo có hai workflow:
+
+- `.github/workflows/release.yml` — **build Windows x64 và tự đăng GitHub Release** khi push tag `v*`; đây là đường phát hành chính thức để người dùng tải.
+- `.github/workflows/package.yml` — build thủ công cả Windows lẫn Linux, chỉ upload artifact của Actions (không tạo Release), dùng để kiểm tra trước khi phát hành.
+
+### 10.1. Phát hành bản Windows lên GitHub Release
+
+1. Cập nhật `version` trong `package.json` (ví dụ `1.2.0` → `1.2.1`) và commit thay đổi.
+2. Tạo rồi push tag đúng dạng `v<version>`:
+
+   ```powershell
+   git tag v1.2.1
+   git push origin v1.2.1
+   ```
+
+3. Workflow **Release Windows** chạy trên `windows-latest`: `npm ci` → `npm run prepare:browsers` → `npm run smoke:browsers` → `npm run typecheck` → `npm run package:win` → `smoke-electron`; sau đó job `publish` (Ubuntu) tải artifact `.exe`, tạo `SHA256SUMS.txt`, đối chiếu tag với `package.json` và tạo/cập nhật GitHub Release bằng `gh`.
+4. Mở **GitHub → Releases** (hoặc đường dẫn `/releases/latest` cho bản mới nhất): release `Wenji Jobs v1.2.1` chứa `Wenji-Jobs-Setup-1.2.1-x64.exe` và `SHA256SUMS.txt`. Gửi link release cho người dùng.
+
+Quy ước và xử lý lại:
+
+- Tag **phải** là `v` + đúng `version` trong `package.json`; bước publish kiểm tra và dừng nếu lệch. Tag bản thử nghiệm chứa dấu `-` (ví dụ `v1.2.1-beta.1`) được đánh dấu **prerelease**.
+- Release notes tự động gồm hướng dẫn cài, cảnh báo SmartScreen (bản chưa ký số), bảng SHA-256 và phần "What's Changed" do GitHub sinh.
+- Chạy tay: **Actions → Release Windows → Run workflow**, nhập **tag đã tồn tại** trên remote (workflow dùng `--verify-tag`, không tự tạo tag) và có thể chọn **Draft** để tạo bản nháp. Dùng cách này để build/publish lại một tag.
+- Nếu release cho tag đã tồn tại, workflow upload đè asset (`--clobber`) và cập nhật notes thay vì tạo release trùng; bản draft được publish khi chạy lại không kèm tùy chọn Draft.
+- Workflow `release.yml` chỉ đóng gói và phát hành **Windows**. Bản Linux (AppImage/`.deb`) build thủ công qua workflow **Package desktop app** hoặc `npm run package:linux`.
+- Kiểm tra riêng script publish mà không gọi GitHub: đặt một file `.exe` giả vào thư mục rồi chạy `node scripts/publish-release.mjs --tag v1.2.1 --assets-dir <thư mục> --dry-run`.
+
+### 10.2. Build artifact thủ công, không phát hành
 
 Workflow `.github/workflows/package.yml` có job `windows` chạy trên `windows-latest`:
 
@@ -186,12 +215,9 @@ Workflow `.github/workflows/package.yml` có job `windows` chạy trên `windows
 - Chạy `npm run prepare:browsers`, `npm run smoke:browsers`, `npm run typecheck`.
 - Chạy `npm run package:win`.
 - Chạy `node scripts/smoke-electron.mjs --app "release/win-unpacked/Wenji Jobs.exe"`.
-- Upload artifact `windows-artifact` gồm `release/*.exe`.
+- Upload artifact `windows-artifact` gồm `release/*.exe`; job Linux upload `*.AppImage` + `*.deb`.
 
-Cách chạy:
-
-1. Vào GitHub repository → tab **Actions** → workflow **Package desktop app** → **Run workflow** (chọn nhánh cần build), hoặc push tag dạng `v*`.
-2. Sau khi job `windows` xanh, tải artifact `windows-artifact` để lấy file `Wenji-Jobs-Setup-<version>-x64.exe`.
+Cách chạy: vào GitHub repository → tab **Actions** → workflow **Package desktop app** → **Run workflow** (chọn nhánh cần build). Sau khi job `windows` xanh, tải artifact `windows-artifact` để lấy file `Wenji-Jobs-Setup-<version>-x64.exe`. Workflow này **không** chạy khi push tag; tag `v*` do `release.yml` xử lý.
 
 ## 11. Lỗi thường gặp và cách xử lý
 
@@ -215,3 +241,4 @@ Cách chạy:
 - Installer mặc định cài theo người dùng (`perMachine: false`) và cho phép chọn thư mục cài (`allowToChangeInstallationDirectory: true`); shortcut Desktop và Start Menu được tạo với tên **Wenji Jobs**.
 - App dùng dữ liệu chung `%USERPROFILE%\.personal-job-agent` với CLI/UI chạy từ mã nguồn; đăng nhập Google mở trình duyệt hệ thống (không nhúng trang đăng nhập Google trong Electron).
 - Trước khi phát hành, cập nhật `version` trong `package.json` nếu tăng phiên bản, kiểm tra `THIRD_PARTY_NOTICES.md` và chạy lại quy trình từ mục 7–8. Không commit `release\`, `dist\`, `node_modules\`, `build\browsers\`.
+- Phát hành cho người dùng Windows: push tag `v<version>` để workflow `release.yml` tự build và đăng GitHub Release kèm `SHA256SUMS.txt` (xem mục 10.1); không cần đính kèm file thủ công.

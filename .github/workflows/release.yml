@@ -1,0 +1,111 @@
+name: Release Windows
+
+# Build bản cài Windows x64 và tự động đăng GitHub Release khi push tag v*.
+# Chạy tay: Actions → "Release Windows" → Run workflow, nhập tag đã tồn tại.
+# Lưu ý: các bước build Windows ở đây phản ánh job windows trong package.yml;
+# nếu thay đổi quy trình build, cập nhật cả hai.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag phát hành đã tồn tại trên remote (ví dụ v1.2.0)"
+        required: true
+        type: string
+      draft:
+        description: "Tạo release dạng draft (chưa công khai)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/build/browsers
+
+jobs:
+  windows:
+    name: Build Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare bundled browsers
+        run: npm run prepare:browsers
+
+      - name: Smoke test bundled browsers
+        run: npm run smoke:browsers
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build Windows installer
+        run: npm run package:win
+
+      - name: Smoke test packaged Electron app
+        run: node scripts/smoke-electron.mjs --app "release/win-unpacked/Wenji Jobs.exe"
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: release/*.exe
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Download installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: assets
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          draft_args=()
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.draft }}" = "true" ]; then
+            draft_args+=(--draft)
+          fi
+          node scripts/publish-release.mjs \
+            --tag "$RELEASE_TAG" \
+            --assets-dir assets \
+            ${draft_args[@]+"${draft_args[@]}"}
