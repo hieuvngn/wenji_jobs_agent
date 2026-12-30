@@ -24,18 +24,37 @@ const EXPECTED_SOURCES = [
   "123job",
   "careerlink",
   "careerviet",
+  "chefjob",
+  "chotca",
   "eaut",
   "freehire",
+  "glints",
+  "hanu",
+  "hotelcareer",
   "hoteljob",
   "hrchannels",
+  "hus",
   "hust",
   "itviec",
   "jobsgo",
+  "muaban",
   "neu",
+  "sanketoan",
+  "seibconnect",
+  "tmu",
   "topdev",
+  "tuoitre",
+  "tuyencongnhan",
+  "uet",
+  "ussh",
+  "utc",
+  "vieclam-gov",
   "vieclam24h",
+  "vieclambinhduong",
+  "vieclamdongnai",
   "vieclamnhamay",
   "vieclamtot",
+  "viecoday",
   "vietnamworks",
   "ybox",
 ];
@@ -50,7 +69,7 @@ describe("adapters and ATS plugins", () => {
     expect(adapterById("itviec")?.id).toBe("itviec");
     expect(adapterById("generic")?.id).toBe("generic");
     expect(adapterById("unknown")).toBeNull();
-    expect(adapters.filter((a) => a.id !== "generic")).toHaveLength(17);
+    expect(adapters.filter((a) => a.id !== "generic")).toHaveLength(36);
   });
 
   it("maps jobs by source then host; generic fallback", () => {
@@ -175,5 +194,107 @@ describe("adapters and ATS plugins", () => {
     expect(vieclamnhamay.supportLevel).toBe("B");
     expect(vieclamnhamay.requiresLogin).toBe(true);
     expect(vieclamnhamay.verification).toBe("login-required-checked");
+  });
+
+  it("covers the 2026-12-24 CSV portal batch with source/host mapping and apply entry rules", () => {
+    const newSources = [
+      "chefjob",
+      "chotca",
+      "glints",
+      "hanu",
+      "hotelcareer",
+      "hus",
+      "muaban",
+      "sanketoan",
+      "seibconnect",
+      "tmu",
+      "tuoitre",
+      "tuyencongnhan",
+      "uet",
+      "ussh",
+      "utc",
+      "vieclam-gov",
+      "vieclambinhduong",
+      "vieclamdongnai",
+      "viecoday",
+    ];
+    for (const source of newSources) {
+      expect(adapterForJob({ source, url: "https://example.invalid/job" }).id, source).toBe(source);
+    }
+
+    // Host fallback for the JobOKO white-label/university family.
+    expect(adapterForUrl("https://vieclam.uet.vnu.edu.vn/thuc-tap-x-jxi123")?.id).toBe("uet");
+    expect(adapterForUrl("https://vieclam.fit.utc.edu.vn/x-jxi1")?.id).toBe("utc");
+    expect(adapterForUrl("https://seibconnect.com/x-jxi6844641")?.id).toBe("seibconnect");
+
+    // Tuoi Tre is a CareerViet white-label with the same apply route.
+    const tuoitreJob = makeJob({
+      source: "tuoitre",
+      url: "https://vieclam.tuoitre.vn/vi/tim-viec-lam/nhan-vien-bao-tri.35C8F677.html",
+      externalId: "35C8F677",
+    });
+    expect(initialNavigateUrl(tuoitreJob)).toBe(
+      "https://vieclam.tuoitre.vn/vi/jobseekers/jobs/apply?job_id=35C8F677",
+    );
+
+    // Sanketoan public quick-apply rewrite.
+    const sanketoanJob = makeJob({
+      source: "sanketoan",
+      url: "https://sanketoan.vn/cong-viec/tuyen-dung-ke-toan-kho-38731",
+    });
+    expect(initialNavigateUrl(sanketoanJob)).toBe(
+      "https://sanketoan.vn/ung-tuyen-ngay/tuyen-dung-ke-toan-kho-38731",
+    );
+
+    // JobOKO family: detail slug ending -jxi<id> maps to /ung-tuyen-j<id>.
+    const husJob = makeJob({
+      source: "hus",
+      url: "https://vieclam.hus.vnu.edu.vn/some-job-jxi6904550",
+    });
+    expect(initialNavigateUrl(husJob)).toBe("https://vieclam.hus.vnu.edu.vn/ung-tuyen-j6904550");
+
+    // Manual-only boards short-circuit the form engine.
+    expect(adapterById("hanu")?.manualOnly).toBe(true);
+    expect(adapterById("vieclamdongnai")?.manualOnly).toBe(true);
+
+    // Login-gated portals expose their login entry.
+    expect(adapterById("vieclam-gov")?.loginUrl).toContain("/personal-login");
+    expect(adapterById("chotca")?.loginUrl).toContain("/dang-nhap");
+    expect(adapterById("vieclambinhduong")?.loginUrl).toContain("/dang-nhap/ung-vien");
+  });
+
+  it("covers all 10 university career boards and keeps the 26+10 source split", () => {
+    // Authoritative university list from the website owner (2026-12-30).
+    // FTU's portal is the JobOKO white-label seibconnect.com.
+    const UNIVERSITY_PORTALS: Record<string, string> = {
+      EAUT: "eaut",
+      NEU: "neu",
+      HUST: "hust",
+      TMU: "tmu",
+      HANU: "hanu",
+      HUS: "hus",
+      UET: "uet",
+      USSH: "ussh",
+      UTC: "utc",
+      FTU: "seibconnect",
+    };
+    const universitySourceIds = new Set(Object.values(UNIVERSITY_PORTALS));
+    expect(Object.keys(UNIVERSITY_PORTALS)).toHaveLength(10);
+
+    for (const [code, source] of Object.entries(UNIVERSITY_PORTALS)) {
+      const adapter = adapterById(source);
+      expect(adapter, `${code} -> ${source}`).not.toBeNull();
+      expect(adapter!.sources).toContain(source);
+    }
+
+    // FTU must be discoverable by its university name, not only its brand.
+    expect(adapterById("seibconnect")?.label).toMatch(/FTU/);
+    expect(adapterById("seibconnect")?.notes).toMatch(/Ngoại thương|FTU/);
+
+    const realAdapters = listAdapters().filter((a) => a.id !== "generic");
+    expect(realAdapters).toHaveLength(36);
+    const platformAdapters = realAdapters.filter((a) => !universitySourceIds.has(a.id));
+    expect(platformAdapters).toHaveLength(26);
+    expect(realAdapters.filter((a) => universitySourceIds.has(a.id))).toHaveLength(10);
   });
 });

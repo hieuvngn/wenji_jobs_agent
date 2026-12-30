@@ -205,7 +205,7 @@ describe("inspection commands", () => {
       const jsonCtx = makeContext(gateway, { json: true });
       expect(await platformsCommand(jsonCtx.ctx)).toBe(0);
       const parsed = JSON.parse(jsonCtx.outLines[0]!);
-      expect(parsed.adapters).toHaveLength(18);
+      expect(parsed.adapters).toHaveLength(37);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

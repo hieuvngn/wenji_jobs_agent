@@ -3,19 +3,38 @@ import { applyAtsPath, atsPluginForUrl, hostMatches, universalPlugins, type AtsP
 import { adapter123job } from "./platforms/123job";
 import { adapterCareerlink } from "./platforms/careerlink";
 import { adapterCareerviet } from "./platforms/careerviet";
+import { adapterChefjob } from "./platforms/chefjob";
+import { adapterChotca } from "./platforms/chotca";
 import { adapterEaut } from "./platforms/eaut";
 import { adapterFreehire } from "./platforms/freehire";
 import { adapterGeneric } from "./platforms/generic";
+import { adapterGlints } from "./platforms/glints";
+import { adapterHanu } from "./platforms/hanu";
+import { adapterHotelcareer } from "./platforms/hotelcareer";
 import { adapterHoteljob } from "./platforms/hoteljob";
 import { adapterHrchannels } from "./platforms/hrchannels";
+import { adapterHus } from "./platforms/hus";
 import { adapterHust } from "./platforms/hust";
 import { adapterItviec } from "./platforms/itviec";
 import { adapterJobsgo } from "./platforms/jobsgo";
+import { adapterMuaban } from "./platforms/muaban";
 import { adapterNeu } from "./platforms/neu";
+import { adapterSanketoan } from "./platforms/sanketoan";
+import { adapterSeibconnect } from "./platforms/seibconnect";
+import { adapterTmu } from "./platforms/tmu";
 import { adapterTopdev } from "./platforms/topdev";
+import { adapterTuoitre } from "./platforms/tuoitre";
+import { adapterTuyencongnhan } from "./platforms/tuyencongnhan";
+import { adapterUet } from "./platforms/uet";
+import { adapterUssh } from "./platforms/ussh";
+import { adapterUtc } from "./platforms/utc";
+import { adapterVieclamGov } from "./platforms/vieclam-gov";
 import { adapterVieclam24h } from "./platforms/vieclam24h";
+import { adapterVieclambinhduong } from "./platforms/vieclambinhduong";
+import { adapterVieclamdongnai } from "./platforms/vieclamdongnai";
 import { adapterVieclamnhamay } from "./platforms/vieclamnhamay";
 import { adapterVieclamtot } from "./platforms/vieclamtot";
+import { adapterViecoday } from "./platforms/viecoday";
 import { adapterVietnamworks } from "./platforms/vietnamworks";
 import { adapterYbox } from "./platforms/ybox";
 import type { PlatformAdapter } from "./types";
@@ -24,18 +43,37 @@ const PLATFORM_ADAPTERS: PlatformAdapter[] = [
   adapter123job,
   adapterCareerlink,
   adapterCareerviet,
+  adapterChefjob,
+  adapterChotca,
   adapterEaut,
   adapterFreehire,
+  adapterGlints,
+  adapterHanu,
+  adapterHotelcareer,
   adapterHoteljob,
   adapterHrchannels,
+  adapterHus,
   adapterHust,
   adapterItviec,
   adapterJobsgo,
+  adapterMuaban,
   adapterNeu,
+  adapterSanketoan,
+  adapterSeibconnect,
+  adapterTmu,
   adapterTopdev,
+  adapterTuoitre,
+  adapterTuyencongnhan,
+  adapterUet,
+  adapterUssh,
+  adapterUtc,
+  adapterVieclamGov,
   adapterVieclam24h,
+  adapterVieclambinhduong,
+  adapterVieclamdongnai,
   adapterVieclamnhamay,
   adapterVieclamtot,
+  adapterViecoday,
   adapterVietnamworks,
   adapterYbox,
 ];
