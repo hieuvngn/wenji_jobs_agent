@@ -1022,7 +1022,7 @@ export class UiApp implements UiHost {
     return {
       app: {
         name: "Wenji Jobs",
-        version: "1.2.0",
+        version: "1.3.0",
         homeDir: ctx.config.homeDir,
       },
       account: await this.getOverviewAccount(ctx),

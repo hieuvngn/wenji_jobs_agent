@@ -371,7 +371,7 @@ describe("standalone local UI server", () => {
     const overview = await api("/api/overview");
     expect(overview.status).toBe(200);
     const data = (await overview.json()) as Record<string, any>;
-    expect(data.app.version).toBe("1.2.0");
+    expect(data.app.version).toBe("1.3.0");
     expect(data.account.hasToken).toBe(false);
     expect(data.account.account).toBeNull();
     expect(data.account.siteUrl).toBe("http://127.0.0.1:1");

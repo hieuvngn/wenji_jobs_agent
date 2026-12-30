@@ -404,7 +404,7 @@
   function renderShell() {
     const app = document.getElementById("app");
     const meta = PAGE_META[state.view] || PAGE_META.dashboard;
-    const version = state.overview?.app?.version || "1.2.0";
+    const version = state.overview?.app?.version || "1.3.0";
     const active = (view) => (state.view === view ? ' active" aria-current="page' : "");
     app.className = "";
     app.innerHTML = `
