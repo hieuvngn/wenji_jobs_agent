@@ -269,6 +269,7 @@ describe("standalone local UI server", () => {
       env?: NodeJS.ProcessEnv;
       launchBrowser?: (options: BrowserOpenOptions) => Promise<BrowserSession>;
       resolveBrowser?: (engine: BrowserEngine, options?: ResolveBrowserBinaryOptions) => BrowserBinaryResolution;
+      externalOpener?: (url: string) => void | Promise<void>;
       config?: Parameters<typeof writeConfigFile>[1];
     } = {},
   ) {
@@ -305,6 +306,9 @@ describe("standalone local UI server", () => {
         };
       },
       runnerDeps: options.runnerDeps ?? fakeRunnerDeps(),
+      // Never launch the developer's real browser from the UI test harness;
+      // the opener itself is covered by external-opener.test.ts.
+      externalOpener: options.externalOpener ?? (async () => {}),
       ...(options.launchBrowser ? { launchBrowser: options.launchBrowser } : {}),
       ...(options.resolveBrowser ? { resolveBrowser: options.resolveBrowser } : {}),
     });
