@@ -1,8 +1,10 @@
-name: Release Windows
+name: Release desktop (Windows + Linux)
 
-# Build bản cài Windows x64 và tự động đăng GitHub Release khi push tag v*.
-# Chạy tay: Actions → "Release Windows" → Run workflow, nhập tag đã tồn tại.
-# Lưu ý: các bước build Windows ở đây phản ánh job windows trong package.yml;
+# Build bản cài Windows x64 và gói Linux x64 (AppImage + .deb), rồi tự động
+# đăng tất cả asset lên GitHub Release khi push tag v*.
+# Chạy tay: Actions → "Release desktop (Windows + Linux)" → Run workflow,
+# nhập tag đã tồn tại.
+# Lưu ý: các bước build Windows/Linux ở đây phản ánh hai job trong package.yml;
 # nếu thay đổi quy trình build, cập nhật cả hai.
 
 on:
@@ -12,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag phát hành đã tồn tại trên remote (ví dụ v1.2.0)"
+        description: "Tag phát hành đã tồn tại trên remote (ví dụ v1.3.0)"
         required: true
         type: string
       draft:
@@ -72,9 +74,63 @@ jobs:
           path: release/*.exe
           if-no-files-found: error
 
+  linux:
+    name: Build Linux x64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install browser system dependencies
+        run: npx playwright install-deps firefox chromium
+
+      - name: Install packaging and display tools
+        run: sudo apt-get install -y xvfb fakeroot
+
+      - name: Prepare bundled browsers
+        run: npm run prepare:browsers
+
+      - name: Smoke test bundled browsers
+        run: npm run smoke:browsers
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Build Linux packages
+        run: npm run package:linux
+
+      - name: Allow unprivileged user namespaces for smoke test
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Smoke test packaged Electron app
+        run: xvfb-run -a node scripts/smoke-electron.mjs --app release/linux-unpacked/wenji-jobs
+
+      - name: Upload Linux packages artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub Release
-    needs: windows
+    needs: [windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -89,10 +145,16 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Download installer artifact
+      - name: Download Windows installer artifact
         uses: actions/download-artifact@v4
         with:
           name: windows-installer
+          path: assets
+
+      - name: Download Linux packages artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-packages
           path: assets
 
       - name: Publish GitHub Release

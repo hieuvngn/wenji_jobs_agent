@@ -114,11 +114,45 @@ function buildNotes({ tag, version, assets, changelog }) {
     .filter((a) => a.name.toLowerCase().endsWith(".exe"))
     .map((a) => a.name);
   const primaryExe = exeNames[0] ?? `Wenji-Jobs-Setup-${version}-x64.exe`;
+  const allNames = assets.map((a) => a.name);
+  const debName = allNames.find((n) => n.toLowerCase().endsWith(".deb"));
+  const appImageName = allNames.find((n) => n.toLowerCase().endsWith(".appimage"));
+  const hasLinux = Boolean(debName || appImageName);
+  const platformIntro = hasLinux
+    ? "Bản phát hành gồm bộ cài **Windows x64** và gói **Linux x64** (AppImage/`.deb`). Mọi bản đều kèm Electron, Playwright Firefox, FFmpeg và Chromium headless shell — máy đích **không cần cài Node.js, npm, tsx hay Playwright**."
+    : "Bản cài đặt **Windows x64** của Wenji Jobs. Bộ cài đã kèm Electron, Playwright Firefox, FFmpeg và Chromium headless shell — máy đích **không cần cài Node.js, npm, tsx hay Playwright**.";
+  const linuxLines = hasLinux
+    ? [
+        "### Cài đặt trên Linux",
+        "",
+        ...(debName
+          ? [
+              `**Debian/Ubuntu (.deb):** tải \`${debName}\` rồi chạy:`,
+              "",
+              "```bash",
+              `sudo apt install "./${debName}"`,
+              "```",
+              "",
+            ]
+          : []),
+        ...(appImageName
+          ? [
+              `**AppImage (chạy trực tiếp trên mọi distro):** tải \`${appImageName}\`, rồi:`,
+              "",
+              "```bash",
+              `chmod +x "./${appImageName}"`,
+              `"./${appImageName}"`,
+              "```",
+              "",
+            ]
+          : []),
+      ]
+    : [];
 
   const lines = [
     `## Wenji Jobs ${tag}`,
     "",
-    "Bản cài đặt **Windows x64** của Wenji Jobs. Bộ cài đã kèm Electron, Playwright Firefox, FFmpeg và Chromium headless shell — máy đích **không cần cài Node.js, npm, tsx hay Playwright**.",
+    platformIntro,
     "",
     "### Cài đặt trên Windows",
     "",
@@ -141,10 +175,13 @@ function buildNotes({ tag, version, assets, changelog }) {
     `Get-FileHash ".\\${primaryExe}" -Algorithm SHA256`,
     "```",
     "",
+    ...linuxLines,
     "### Giới hạn của bản này",
     "",
     "- Chưa có auto-update; chưa hỗ trợ macOS.",
-    "- Bản Linux (AppImage/`.deb`) được build bằng workflow **Package desktop app** hoặc `npm run package:linux`.",
+    hasLinux
+      ? "- Bản Linux đính kèm AppImage và `.deb`; nếu thiếu gói cho nền tảng của bạn, hãy build bằng workflow **Package desktop app** hoặc `npm run package:linux`."
+      : "- Bản Linux (AppImage/`.deb`) được build bằng workflow **Package desktop app** hoặc `npm run package:linux`.",
     "- Đăng nhập Google mở trình duyệt hệ thống, không nhúng trang đăng nhập trong Electron.",
     "- Hướng dẫn build/kiểm tra đầy đủ: `docs/07-windows-build-guide.md` trong kho mã nguồn.",
   ];
